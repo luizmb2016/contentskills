@@ -279,7 +279,7 @@ await listen(preview, 'preview');
 await listen(mcp, 'mcp');
 
 // --- The web app, told there is nobody to sign in
-const web = spawn(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['next', process.env.NODE_ENV === 'production' ? 'start' : 'dev', '--port', String(PORTS.web), '--hostname', HOST], {
+const web = spawn(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['next', process.env.NODE_ENV === 'production' ? 'start' : 'dev', ...(process.env.NODE_ENV === 'production' ? [] : ['--webpack']), '--port', String(PORTS.web), '--hostname', HOST], {
   cwd: join(root, 'packages/web'),
   stdio: ['ignore', 'pipe', 'pipe'],
   shell: process.platform === 'win32',
