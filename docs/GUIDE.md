@@ -330,8 +330,9 @@ By default, headless Chrome renders with SwiftShader (software rendering, 4 work
 with environment variables:
 
 - `CONTENTSKILLS_BROWSER_GPU`: defaults to `swiftshader`. Set `vulkan`, `gl-egl`, or `auto` (uses Vulkan on Linux when
-  `/dev/dri/renderD128` is present, else SwiftShader). When hardware GPU is active, default browser concurrency scales from
-  4 to 8 (override anytime with `CONTENTSKILLS_JOBS`).
+  `/dev/dri/renderD128` is present, else SwiftShader). Chromium's built-in GPU blocklist stays enabled so incompatible
+  drivers still fall back safely. When hardware GPU is active, default browser concurrency scales from 4 to 8 (override
+  anytime with `CONTENTSKILLS_JOBS`).
 - `CONTENTSKILLS_X264_PRESET`: unset by default (FFmpeg's default `medium`). Set any valid `libx264` preset such as
   `veryfast` or `fast` to trade slightly larger file sizes for faster encoding across the combine, composite, effects and
   transitions passes.

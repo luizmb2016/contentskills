@@ -24,8 +24,8 @@ export function browserGpuMode() {
 }
 
 function gpuFlags(mode = browserGpuMode()) {
-  if (mode === 'vulkan') return ['--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist'];
-  if (mode === 'gl-egl') return ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'];
+  if (mode === 'vulkan') return ['--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan'];
+  if (mode === 'gl-egl') return ['--use-gl=angle', '--use-angle=gl-egl'];
   return ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 }
 
