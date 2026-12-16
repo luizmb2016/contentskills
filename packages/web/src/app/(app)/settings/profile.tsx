@@ -145,6 +145,7 @@ export function Profile() {
               onChange={(value) => value && setProvider(value)}
               data={[
                 { value: 'kokoro', label: 'Built-in voice (offline, free)' },
+                { value: 'microsoft', label: 'Microsoft neural voice (online, free — sends text to Microsoft)' },
                 { value: 'recorded', label: 'My own recording' },
                 { value: 'elevenlabs', label: 'ElevenLabs (your own key)' },
               ]}

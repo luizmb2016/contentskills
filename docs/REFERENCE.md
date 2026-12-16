@@ -62,11 +62,16 @@ which the rough draft fills in.
   word timings. Until then, timing is estimated from the word count. Only shots whose line
   changed are re-narrated. The built-in Kokoro voice (`"provider": "kokoro"`, offline, free) follows the video's
   `"language"`: `"en-US"` keeps the existing `kokoro-v1.1-zh` model (`af_maple`) with exact model timings, and
-  `"en-GB"`, `"pt-BR"`, `"es-ES"`, `"es-MX"`, `"fr-FR"` and `"it-IT"` use `kokoro-v1.0` installed beside it on request
+  "en-GB", "pt-BR", "es-ES", "es-MX", "fr-FR" and "it-IT" use `kokoro-v1.0` installed beside it on request
   (`npm run setup -- --multilingual`, or automatically during `npm run setup` when `me.language` uses `v1.0`).
   Note that `kokoro-v1.0` currently writes `"timing": "spread"` (word timings distributed proportionally by character
   length rather than per-word model timestamps), so highlighted caption words can drift slightly on longer lines.
-  Languages without an offline Kokoro row in `pipeline/languages.json` need `"recorded"` or `"elevenlabs"`. `"provider": "elevenlabs"` is a
+  Languages without an offline Kokoro row in `pipeline/languages.json` need `"microsoft"` (opt-in online), `"recorded"` or
+  `"elevenlabs"`. Optional `"provider": "microsoft"` uses Microsoft neural voices via `edge-tts` (free, no key, **sends
+  narration text to Microsoft's online read-aloud service** — unofficial endpoint with no SLA; falls back to offline Kokoro
+  if unreachable). For non-English Microsoft narrations, optional `"englishTerms"` (list of English words/phrases),
+  `"englishVoice"` (e.g. `"en-US-AvaNeural"`), and `"englishSpeak"` (pronunciation map) pronounce English terms natively
+  and crossfade them seamlessly while keeping accurate word timings. `"provider": "elevenlabs"` is a
   paid voice billed to the user's own ElevenLabs key: the job is refused until they have added it under "Connect and
   settings" (`/settings`) in the web app. It works on shot storyboards only; a talking-head video brings its own voice.
 - Job kind `voice` with `"recording": "voice/<file>"` narrates the video with the user's recording. Upload it first

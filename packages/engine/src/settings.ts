@@ -43,7 +43,7 @@ export function settingsProblems(settings: unknown): string[] {
     }
   }
   const provider = at(settings, 'voice.provider');
-  if (typeof provider === 'string' && !['kokoro', 'elevenlabs', 'recorded'].includes(provider)) problems.push('"voice.provider" is one of kokoro, elevenlabs, recorded.');
+  if (typeof provider === 'string' && !['kokoro', 'microsoft', 'elevenlabs', 'recorded'].includes(provider)) problems.push('"voice.provider" is one of kokoro, microsoft, elevenlabs, recorded.');
   return problems;
 }
 

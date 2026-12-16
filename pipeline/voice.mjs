@@ -3,7 +3,8 @@
 // Which voice: the storyboard's "voice": {"provider": …}; without one, a project that has a recording uses it, and
 // any other gets the user's usual voice (settings voice.provider). See voiceProvider in pipeline/timeline.js.
 //   recorded     the user's own recording (pipeline/voice-recorded.mjs)
-//   kokoro       the free local voice (pipeline/voice.py)
+//   kokoro       the free local offline voice, default (pipeline/voice.py)
+//   microsoft    optional online Microsoft neural voice (pipeline/voice_microsoft.py; sends text to Microsoft via edge-tts, falls back to kokoro if unreachable)
 //   elevenlabs   the paid ElevenLabs voice (pipeline/voice_elevenlabs.py; spends credits, only for new or changed lines)
 //   node pipeline/voice.mjs <project>
 //   node pipeline/voice.mjs <project> --from <recording> [--shot <id>,<id>] [--accept <id>,<id>] [--list]
@@ -32,5 +33,14 @@ try {
   if (provider === 'recorded') checkRecorded(project);
   else if (provider === 'elevenlabs') process.exitCode = spawnSync(voicePython(), [eleven, join(root, 'projects', project)], {stdio: 'inherit'}).status ?? 1;
   else if (provider === 'kokoro') process.exitCode = spawnSync(voicePython(), [join(root, 'pipeline/voice.py'), join(root, 'projects', project), voiceModels(), ...languageArgs], {stdio: 'inherit'}).status ?? 1;
+  else if (provider === 'microsoft') {
+    const microsoft = spawnSync(voicePython(), [join(root, 'pipeline/voice_microsoft.py'), join(root, 'projects', project), ...languageArgs], {stdio: 'inherit'});
+    if (microsoft.status === 0) process.exitCode = 0;
+    else if (microsoft.status === 2) process.exitCode = 1;
+    else {
+      console.error(`Microsoft voice could not run (network error or service unavailable). Falling back to the offline Kokoro voice for ${language}.`);
+      process.exitCode = spawnSync(voicePython(), [join(root, 'pipeline/voice.py'), join(root, 'projects', project), voiceModels(), ...languageArgs, '--fallback'], {stdio: 'inherit'}).status ?? 1;
+    }
+  }
   else throw Error(`Unknown voice "${provider}" (the storyboard's "voice": {"provider": …}, or voice.provider in settings).`);
 } catch (error) { console.error(error.message); process.exitCode = 1; }

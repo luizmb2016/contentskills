@@ -18,13 +18,18 @@ from phonemizer import phonemize
 from voice_languages import entry, language_arg
 
 project, models = Path(sys.argv[1]), Path(sys.argv[2])
+fallback = '--fallback' in sys.argv[3:]
 storyboard = json.loads((project / 'storyboard.json').read_text(encoding='utf-8'))
 language = language_arg()
 row = entry(language).get('kokoro')
 if not row:
-    sys.exit(f'The offline Kokoro voice has no {language} voice. Use "recorded" or "elevenlabs" for this language, or pick a language with an offline voice in pipeline/languages.json.')
+    sys.exit(f'The offline Kokoro voice has no {language} voice. Use "microsoft" (online, opt-in), "recorded" or "elevenlabs" for this language, or pick a language with an offline voice in pipeline/languages.json.')
 
-settings = {'provider': 'kokoro', 'voice': row['voice'], 'lang': row['lang'], 'speed': 1.0, **storyboard.get('voice', {}), 'language': language}
+if fallback:
+    # The storyboard's voice may be a Microsoft voice name: the offline fallback always uses the language's own Kokoro voice.
+    settings = {'provider': 'kokoro', 'voice': row['voice'], 'lang': row['lang'], 'language': language, 'speed': float(storyboard.get('voice', {}).get('speed', 1.0))}
+else:
+    settings = {'provider': 'kokoro', 'voice': row['voice'], 'lang': row['lang'], 'speed': 1.0, **storyboard.get('voice', {}), 'language': language}
 if settings['provider'] != 'kokoro':
     sys.exit(f"Only the local 'kokoro' voice is wired here (storyboard asks for '{settings['provider']}').")
 lang = settings['lang']
