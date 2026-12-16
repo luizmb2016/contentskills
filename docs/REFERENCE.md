@@ -56,7 +56,8 @@ which the rough draft fills in.
   languages and their Whisper codes live in `pipeline/languages.json`; the check refuses a malformed code. Speech
   transcription (`cut`, `footage`, recorded `voice`) and the listening check in `qa` all read the storyboard's `"language"`
   first (falling back to `CONTENTSKILLS_LANGUAGE`, `me.language`, then `"en-US"`), using `small.en` for English and the
-  multilingual `small` model for other languages.
+  pinned, SHA-256-verified multilingual `Systran/faster-whisper-small` model (~484 MB, downloaded once on first non-English
+  transcription into `.tools/transcribe-models`) for other languages.
 - Job kind `voice` (no other inputs) narrates each shot into `voice/`, with
   word timings. Until then, timing is estimated from the word count. Only shots whose line
   changed are re-narrated. The built-in Kokoro voice (`"provider": "kokoro"`) is free. `"provider": "elevenlabs"` is a

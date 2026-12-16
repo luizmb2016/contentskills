@@ -16,7 +16,7 @@ import {createHash} from 'node:crypto';
 import {closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {basename, extname, join, relative, resolve, sep} from 'node:path';
 import {root, readStoryboard} from './check.mjs';
-import {levelVoice, measureLoudness, transcribe} from './cut.mjs';
+import {levelVoice, measureLoudness, transcribe, transcriptMatchesLanguage} from './cut.mjs';
 import {houseLufs, settings} from './settings.mjs';
 import {languageOf} from './timeline.js';
 
@@ -484,7 +484,7 @@ export function cutTake(project, recording, {only = null, accept = [], list = fa
   }
   // --clean: the recogniser's "write down every um" prompt makes it invent words on a recording of a few seconds
   const names = namesIn(lines), flags = ['--clean', ...(names ? ['--names', names] : [])];
-  if (!existsSync(wordsFile)) { transcribe(sound, wordsFile, {flags, language}); writeFileSync(wordsFile, JSON.stringify({...JSON.parse(readFileSync(wordsFile, 'utf8')), sha1}, null, 1) + '\n'); }
+  if (!transcriptMatchesLanguage(wordsFile, language)) { transcribe(sound, wordsFile, {flags, language}); writeFileSync(wordsFile, JSON.stringify({...JSON.parse(readFileSync(wordsFile, 'utf8')), sha1}, null, 1) + '\n'); }
   const level = soundOf(sound);
   let transcript = JSON.parse(readFileSync(wordsFile, 'utf8')), heard = onTheSound(transcript.words ?? [], level);
   if (!heard.length) throw Error(`No speech was heard in ${recording}.`);
