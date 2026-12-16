@@ -133,9 +133,13 @@ export function makeJobService(deps: {
   const uploaded = async (userId: string, project: string, path: string) =>
     (await files.list(userId, project, path))?.some((file) => file.path === path && file.status === 'ready') ?? false;
 
-  /** The paid voice is billed to the user's own key; say so before a job starts, not after. */
+  /** Paid or online voices require explicit user configuration; say so before a job starts, not after. */
   async function paidVoiceRefusal(userId: string, project: Project): Promise<StartJobResult | null> {
-    const provider = (project.storyboard.voice as { provider?: string } | undefined)?.provider ?? (await deps.voiceOf?.(userId));
+    const userProvider = await deps.voiceOf?.(userId);
+    const provider = (project.storyboard.voice as { provider?: string } | undefined)?.provider ?? userProvider;
+    if (provider === 'microsoft' && userProvider !== 'microsoft') {
+      return missing('This video asks for the Microsoft neural voice, which sends narration text to Microsoft over the internet. Ask the user to enable it under "Connect and settings" (/settings) in the web app, or use the offline built-in voice ("voice": {"provider": "kokoro"}).');
+    }
     if (provider !== 'elevenlabs' || (await deps.hasElevenLabsKey?.(userId))) return null;
     return missing('This video uses the ElevenLabs voice, which needs the user’s own ElevenLabs key. Ask them to add it under "Connect and settings" in the web app, or use the built-in voice ("voice": {"provider": "kokoro"}).');
   }

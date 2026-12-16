@@ -12,6 +12,18 @@ export function settingsRoutes(app: FastifyInstance, options: { settings: Settin
 
   route(app, ApiSpec.settings.update, async ({ user, body }) => {
     await users.ensure(user);
+    const requestedVoice = (body.own?.voice as { provider?: unknown } | undefined)?.provider;
+    if (requestedVoice === 'microsoft' && user.via !== 'session') {
+      const current = await settings.get(user.userId);
+      const currentVoice = (current.merged?.voice as { provider?: unknown } | undefined)?.provider;
+      if (currentVoice !== 'microsoft') {
+        throw new ClientError(
+          403,
+          'session_required',
+          'Only the user, signed in to the web app, can enable the online Microsoft voice (it sends narration text to Microsoft). Ask them to enable it under "Connect and settings" (/settings).',
+        );
+      }
+    }
     const result = await settings.update(user.userId, body.own);
     if ('problems' in result) throw new ClientError(422, 'settings_invalid', result.problems.join(' '));
     return result;

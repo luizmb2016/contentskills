@@ -18,7 +18,7 @@ from pathlib import Path
 try:
     import edge_tts
 except ImportError:
-    print('The optional Microsoft voice dependency (edge-tts) is not installed yet. Run:  npm run setup', file=sys.stderr)
+    print('The optional Microsoft voice dependency (edge-tts) is not installed yet. Run:  npm run setup -- --microsoft', file=sys.stderr)
     sys.exit(2)
 
 from voice_languages import entry, language_arg

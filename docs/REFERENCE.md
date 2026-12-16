@@ -69,9 +69,12 @@ which the rough draft fills in.
   Languages without an offline Kokoro row in `pipeline/languages.json` need `"microsoft"` (opt-in online), `"recorded"` or
   `"elevenlabs"`. Optional `"provider": "microsoft"` uses Microsoft neural voices via `edge-tts` (free, no key, **sends
   narration text to Microsoft's online read-aloud service** — unofficial endpoint with no SLA; falls back to offline Kokoro
-  if unreachable). For non-English Microsoft narrations, optional `"englishTerms"` (list of English words/phrases),
-  `"englishVoice"` (e.g. `"en-US-AvaNeural"`), and `"englishSpeak"` (pronunciation map) pronounce English terms natively
-  and crossfade them seamlessly while keeping accurate word timings. `"provider": "elevenlabs"` is a
+  if unreachable). To protect user privacy, a storyboard cannot trigger `"microsoft"` unless the user explicitly enabled
+  Microsoft neural voice under "Connect and settings" (`/settings`) in the web app (or set `voice.provider: "microsoft"`
+  in `settings/user.json` / `CONTENTSKILLS_ALLOW_MICROSOFT=1` locally, and installed the optional package via
+  `npm run setup -- --microsoft`). Agents cannot enable it via MCP. For non-English Microsoft narrations, optional
+  `"englishTerms"` (list of English words/phrases), `"englishVoice"` (e.g. `"en-US-AvaNeural"`), and `"englishSpeak"`
+  (pronunciation map) pronounce English terms natively and crossfade them seamlessly while keeping accurate word timings. `"provider": "elevenlabs"` is a
   paid voice billed to the user's own ElevenLabs key: the job is refused until they have added it under "Connect and
   settings" (`/settings`) in the web app. It works on shot storyboards only; a talking-head video brings its own voice.
 - Job kind `voice` with `"recording": "voice/<file>"` narrates the video with the user's recording. Upload it first

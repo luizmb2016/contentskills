@@ -27,13 +27,16 @@ try {
   // these only mean something with a recording: without this, a slip would narrate with the storyboard's voice (and spend credits on a paid one)
   if (!option('--from') && ['--shot', '--accept', '--list'].some(flag => argv.includes(flag))) throw Error('--shot, --accept and --list go with --from <recording>.');
   if (option('--from')) { if (!cutTake(project, option('--from'), {only: ids('--shot') ?? null, accept: ids('--accept') ?? [], list: argv.includes('--list')}).ok) process.exitCode = 1; process.exit(); }
-  const provider = voiceProvider(storyboard, readVoice(project), settings());
-  const language = languageOf(storyboard, settings()), languageArgs = ['--language', language];
+  const userSettings = settings();
+  const provider = voiceProvider(storyboard, readVoice(project), userSettings);
+  const language = languageOf(storyboard, userSettings), languageArgs = ['--language', language];
   process.env.CONTENTSKILLS_LANGUAGE = language;
   if (provider === 'recorded') checkRecorded(project);
   else if (provider === 'elevenlabs') process.exitCode = spawnSync(voicePython(), [eleven, join(root, 'projects', project)], {stdio: 'inherit'}).status ?? 1;
   else if (provider === 'kokoro') process.exitCode = spawnSync(voicePython(), [join(root, 'pipeline/voice.py'), join(root, 'projects', project), voiceModels(), ...languageArgs], {stdio: 'inherit'}).status ?? 1;
   else if (provider === 'microsoft') {
+    const allowed = userSettings.voice?.provider === 'microsoft' || process.env.CONTENTSKILLS_ALLOW_MICROSOFT === '1';
+    if (!allowed) throw Error('Microsoft neural voice sends narration text to Microsoft over the internet and is disabled by default. Enable it in Settings (Voice → Microsoft neural voice, or voice.provider: "microsoft" in settings/user.json), or set CONTENTSKILLS_ALLOW_MICROSOFT=1.');
     const microsoft = spawnSync(voicePython(), [join(root, 'pipeline/voice_microsoft.py'), join(root, 'projects', project), ...languageArgs], {stdio: 'inherit'});
     if (microsoft.status === 0) process.exitCode = 0;
     else if (microsoft.status === 2) process.exitCode = 1;
