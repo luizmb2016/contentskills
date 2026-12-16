@@ -23,7 +23,7 @@ import {DEFAULT_THEME, buildTimeline, effectPlan, transitionPlan, pickOf, buildF
 import {sectionsOf, resolveRange, secs} from './sections.js';
 import {root, problemsOf, readStoryboard, readVoice, readProjectJson, sfxDir} from './check.mjs';
 import {effectsPython, browserBinary} from './tools.mjs';
-import {openDraft} from './browser.mjs';
+import {browserGpuMode, openDraft} from './browser.mjs';
 import {cacheDir, effectStamps, fileStamp, fingerprint, footageFrameKeys, frameStore, passStamp, prune, readStyle, sha, shotFrameKeys} from './cache.mjs';
 import {requireApproval} from './approve.mjs';
 import {lockProject} from './lock.mjs';
@@ -33,7 +33,9 @@ import {readManifest, writeManifest, remember, withRangeFrom} from './segments.m
 const run = (command, argv, what) => { if (spawnSync(command, argv, {stdio: 'inherit'}).status !== 0) throw Error(what + ' failed.'); };
 const since = t0 => `${((performance.now() - t0) / 1000).toFixed(1)} s`;
 const timed = (label, work) => { const t = performance.now(), result = work(); console.log(`${label[0].toUpperCase() + label.slice(1)}: ${since(t)}`); return result; };
-const DEFAULT_JOBS = Math.max(1, Math.min(8, Number(process.env.CONTENTSKILLS_JOBS) || 4));
+const DEFAULT_JOBS = Math.max(1, Math.min(8, Number(process.env.CONTENTSKILLS_JOBS) || (browserGpuMode() === 'swiftshader' ? 4 : 8)));
+const X264_PRESET = (process.env.CONTENTSKILLS_X264_PRESET ?? '').trim();
+const X264_PRESET_ARGS = X264_PRESET ? ['-preset', X264_PRESET] : [];
 const COMPOSITORS = Math.max(1, Math.min(8, Number(process.env.CONTENTSKILLS_COMPOSITORS) || Math.max(2, cpus().length - 4)));      // compositing processes at once (each is one core of numpy plus an encoder)
 const PAD = .5;      // a section preview starts this long before the section and runs this long after it, so the transitions at its edges are whole
 /** Shader transitions: a pass over the finished picture (GPU, pipeline/transitions.py). Audio in `from` is carried over. */
@@ -349,7 +351,7 @@ export async function combine(project, {all = false, partial = false, scale = .5
     const counts = await drawFrames({wanted, keys, store, noCache, jobs, open: () => openDraft(project, {width, height, scale, cut: all ? 'all' : 'usable'}),
       shoot: async (draft, frame) => { await draft.evaluate(`window.draft.seek(${frame / fps})`); return {'': await draft.screenshot()}; }});
     let picture = join(outDir, `.picture-${tag}.mp4`); scratch.push(picture);
-    const ffmpeg = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', '-', '-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', picture], {stdio: ['pipe', 'inherit', 'inherit']});
+    const ffmpeg = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', '-', '-c:v', 'libx264', '-crf', '14', ...X264_PRESET_ARGS, '-pix_fmt', 'yuv420p', '-movflags', '+faststart', picture], {stdio: ['pipe', 'inherit', 'inherit']});
     const encoded = new Promise((ok, bad) => ffmpeg.on('exit', code => code === 0 ? ok() : bad(Error('FFmpeg failed with code ' + code))));
     for (const frame of wanted) if (!ffmpeg.stdin.write(readFileSync(store.path(keys[frame])))) await new Promise(r => ffmpeg.stdin.once('drain', r));
     ffmpeg.stdin.end(); await encoded;

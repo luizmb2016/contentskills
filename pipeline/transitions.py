@@ -6,7 +6,7 @@ A transition spans [frame - frames/2, frame + frames/2). Before the cut the movi
 the first frame after the cut, held still, is B; after the cut the last frame before it, held still,
 is A and the moving picture is B. Same number of frames out as in; any audio is copied untouched.
 """
-import json, subprocess, sys
+import json, os, subprocess, sys
 from pathlib import Path
 import cv2
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'library' / '_shared'))
@@ -38,8 +38,9 @@ probe = cv2.VideoCapture(source)
 width, height = int(probe.get(cv2.CAP_PROP_FRAME_WIDTH)), int(probe.get(cv2.CAP_PROP_FRAME_HEIGHT))
 
 # Second read: render.
+preset = os.environ.get('CONTENTSKILLS_X264_PRESET', '').strip()
 encoder = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{width}x{height}', '-r', str(plan['fps']), '-i', 'pipe:0', '-i', source,
-                            '-map', '0:v', '-map', '1:a?', '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', output], stdin=subprocess.PIPE)
+                            '-map', '0:v', '-map', '1:a?', '-c:v', 'libx264', '-crf', '16', *(('-preset', preset) if preset else ()), '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', output], stdin=subprocess.PIPE)
 for index, image in enumerate(frames_of(source)):
     for cut in windows:
         if not cut['start'] <= index < cut['end']: continue

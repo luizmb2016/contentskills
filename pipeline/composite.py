@@ -35,8 +35,9 @@ needed = only if only else set(chunk_of)
 def encoder_for(chunk):
     """One chunk's encoder. It writes beside the final name and is moved into place when complete, so a killed run leaves no half chunk."""
     chunk['tmp'] = f"{chunk['file']}.{os.getpid()}.tmp.mp4"; Path(chunk['file']).parent.mkdir(parents=True, exist_ok=True)
+    preset = os.environ.get('CONTENTSKILLS_X264_PRESET', '').strip()
     return subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{w}x{h}', '-r', str(fps), '-i', 'pipe:0', '-sws_flags', 'accurate_rnd+full_chroma_int',
-                             '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', chunk['tmp']], stdin=subprocess.PIPE)
+                             '-c:v', 'libx264', '-crf', '18', *(('-preset', preset) if preset else ()), '-pix_fmt', 'yuv420p', chunk['tmp']], stdin=subprocess.PIPE)
 def finish(chunk, encoder):
     encoder.stdin.close()
     if encoder.wait() != 0: sys.exit('FFmpeg failed while writing the video')

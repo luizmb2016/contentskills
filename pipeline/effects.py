@@ -4,7 +4,7 @@ plan = {fps, roi: {x, y, width, height}, events: [{effect, amount, where, start,
 "first" is the frame number of the video's first frame when it is a section of a longer one (events keep their numbers in the whole).
 Only the visual region (roi) is changed, so captions and headlines stay sharp.
 """
-import json, math, subprocess, sys
+import json, math, os, subprocess, sys
 from pathlib import Path
 import cv2
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'library' / '_shared'))
@@ -17,8 +17,9 @@ load_theme(plan.get('themeDir'))      # the theme's own effects, if it has any
 x, y, w, h = (plan['roi'][k] for k in ('x', 'y', 'width', 'height'))
 # How strongly an effect shows across its window: fade away after a cut, build toward one, hold, or swell in the middle.
 strength = {'in': lambda p: 1 - smooth(p), 'out': smooth, 'all': lambda p: 1, 'pulse': lambda p: math.sin(math.pi * p) ** 2}
+preset = os.environ.get('CONTENTSKILLS_X264_PRESET', '').strip()
 encoder = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{width}x{height}', '-r', str(plan['fps']), '-i', 'pipe:0',
-                            '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', output], stdin=subprocess.PIPE)
+                            '-c:v', 'libx264', '-crf', '18', *(('-preset', preset) if preset else ()), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', output], stdin=subprocess.PIPE)
 frame = start = plan.get('first', 0)
 while True:
     ok, image = video.read()
