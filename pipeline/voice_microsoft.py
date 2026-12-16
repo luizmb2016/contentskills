@@ -12,7 +12,7 @@ Optional bilingual mode: set "englishTerms" (list of English words/phrases) and 
 and "englishSpeak" (pronunciation overrides) so English terms inside a non-English narration are spoken in native English.
 "speed" is applied afterwards with ffmpeg atempo (pitch kept), like the other voices; word timings are scaled to match.
 """
-import asyncio, base64, json, re, shutil, subprocess, sys, tempfile
+import asyncio, base64, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 try:
@@ -21,7 +21,29 @@ except ImportError:
     print('The optional Microsoft voice dependency (edge-tts) is not installed yet. Run:  npm run setup -- --microsoft', file=sys.stderr)
     sys.exit(2)
 
+from settings import settings
 from voice_languages import entry, language_arg
+
+# Resource limits protecting against excessive external synthesis calls or oversized FFmpeg filter graphs.
+MAX_BILINGUAL_TERMS = 50
+MAX_TERM_CHARS = 80
+MAX_SEGMENTS_PER_SHOT = 25
+MAX_SYNTHESIS_CALLS = 200
+
+
+def require_consent():
+    """Enforce explicit user opt-in at the network boundary (even when voice_microsoft.py is invoked directly)."""
+    if os.environ.get('CONTENTSKILLS_ALLOW_MICROSOFT') == '1':
+        return
+    if settings().get('voice', {}).get('provider') == 'microsoft':
+        return
+    print(
+        'Microsoft neural voice sends narration text to Microsoft over the internet and is disabled by default. '
+        'Enable it in Settings (Voice -> Microsoft neural voice, or voice.provider: "microsoft" in settings/user.json), '
+        'or set CONTENTSKILLS_ALLOW_MICROSOFT=1.',
+        file=sys.stderr,
+    )
+    sys.exit(2)
 
 
 def words_from_boundaries(events):
@@ -41,7 +63,14 @@ async def synthesize(text, voice):
 
 def split_bilingual(text, terms):
     """Split narration into alternating (segment_text, is_english) chunks matching terms (longest first)."""
-    clean_terms = sorted({t.strip() for t in (terms or []) if t and t.strip()}, key=len, reverse=True)
+    if terms is not None and not isinstance(terms, list):
+        raise ValueError('"englishTerms" must be a list of strings.')
+    clean_terms = sorted({t.strip() for t in (terms or []) if isinstance(t, str) and t.strip()}, key=len, reverse=True)
+    if len(clean_terms) > MAX_BILINGUAL_TERMS:
+        raise ValueError(f'"englishTerms" has {len(clean_terms)} entries (maximum {MAX_BILINGUAL_TERMS}).')
+    too_long = [t for t in clean_terms if len(t) > MAX_TERM_CHARS]
+    if too_long:
+        raise ValueError(f'An entry in "englishTerms" exceeds {MAX_TERM_CHARS} characters.')
     if not clean_terms:
         return [(text, False)]
     pat = re.compile(
@@ -60,7 +89,10 @@ def split_bilingual(text, terms):
     tail = text[pos:].strip()
     if tail:
         parts.append((tail, False))
-    return parts or [(text, False)]
+    parts = parts or [(text, False)]
+    if len(parts) > MAX_SEGMENTS_PER_SHOT:
+        raise ValueError(f'Bilingual splitting produced {len(parts)} segments for one shot (maximum {MAX_SEGMENTS_PER_SHOT}). Reduce "englishTerms" or split the shot.')
+    return parts
 
 
 def spoken_english(raw_text, speak_map):
@@ -100,8 +132,8 @@ def mp3_to_trimmed_wav(mp3_bytes, out_wav, pad_start, pad_end):
     return ffprobe_duration(out_wav)
 
 
-async def synthesize_bilingual(text, main_voice, english_voice, terms, speak_map):
-    parts = split_bilingual(text, terms)
+async def synthesize_bilingual(text, main_voice, english_voice, terms, speak_map, parts=None):
+    parts = split_bilingual(text, terms) if parts is None else parts
     if len(parts) == 1 and not parts[0][1]:
         return await synthesize(text, main_voice)
     xfade = 0.016
@@ -163,6 +195,7 @@ async def synthesize_bilingual(text, main_voice, english_voice, terms, speak_map
 
 
 def main():
+    require_consent()
     project = Path(sys.argv[1])
     storyboard = json.loads((project / 'storyboard.json').read_text(encoding='utf-8'))
     language = language_arg()
@@ -180,7 +213,7 @@ def main():
     previous = json.loads(index_file.read_text(encoding='utf-8')) if index_file.exists() else {}
     same_voice = all(previous.get(k) == s.get(k) for k in ('provider', 'voice', 'language', 'englishVoice', 'englishTerms', 'englishSpeak'))
     speed = float(s['speed'])
-    shots, sent = {}, 0
+    shots, sent, synthesis_calls = {}, 0, 0
     for shot in storyboard['shots']:
         # A shot id becomes a file name here: the same rule as the check (pipeline/timeline.js), so it cannot name a path.
         if not re.fullmatch(r'[a-z0-9-]+', str(shot.get('id') or '')):
@@ -191,16 +224,30 @@ def main():
         old = json.loads(raw.read_text(encoding='utf-8')) if raw.exists() else None
         if not (same_voice and old and old.get('text') == text):
             if english_terms:
-                audio, words = asyncio.run(synthesize_bilingual(text, s['voice'], english_voice, english_terms, english_speak))
+                try:
+                    parts = split_bilingual(text, english_terms)
+                except ValueError as err:
+                    sys.exit(f"Shot {shot['id']!r}: {err}")
+                needed = len(parts)
+                if synthesis_calls + needed > MAX_SYNTHESIS_CALLS:
+                    sys.exit(f'Microsoft narration exceeded the per-run limit of {MAX_SYNTHESIS_CALLS} synthesis requests.')
+                audio, words = asyncio.run(synthesize_bilingual(text, s['voice'], english_voice, english_terms, english_speak, parts=parts))
+                synthesis_calls += needed
             else:
+                if synthesis_calls + 1 > MAX_SYNTHESIS_CALLS:
+                    sys.exit(f'Microsoft narration exceeded the per-run limit of {MAX_SYNTHESIS_CALLS} synthesis requests.')
                 audio, words = asyncio.run(synthesize(text, s['voice']))
+                synthesis_calls += 1
             old = {'text': text, 'audio': base64.b64encode(audio).decode(), 'words': words}
             raw.write_text(json.dumps(old), encoding='utf-8'); sent += 1
         file = f"{shot['id']}.wav"
         with tempfile.NamedTemporaryFile(suffix='.mp3', delete=False) as tmp:
-            tmp.write(base64.b64decode(old['audio'])); tmp.close()
-            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', tmp.name, '-af', f'atempo={speed}', '-ar', '44100', '-ac', '1', str(out / file)], check=True)
-        Path(tmp.name).unlink(missing_ok=True)
+            tmp.write(base64.b64decode(old['audio']))
+            tmp_path = Path(tmp.name)
+        try:
+            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(tmp_path), '-af', f'atempo={speed}', '-ar', '44100', '-ac', '1', str(out / file)], check=True)
+        finally:
+            tmp_path.unlink(missing_ok=True)
         duration = ffprobe_duration(out / file)
         tokens = text.split()
         words = [{'text': w['text'], 'start': round(w['start'] / speed, 3), 'end': round(w['end'] / speed, 3)} for w in old['words']]
