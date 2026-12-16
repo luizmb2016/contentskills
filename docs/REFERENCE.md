@@ -50,6 +50,13 @@ which the rough draft fills in.
   piece, caption style and effect exists and return `problems` (what to fix) or `runningOrder`. There is no separate
   check job. Pass `expectedRevision` from `contentskills_get_project` so a change the user made meanwhile is not overwritten.
 - Job kind `qa` checks the finished video; `qa` with `"preview": true` checks before it is made. See **Quality checks** below.
+- **Language.** `"language"` (a locale code: `"en-US"`, `"pt-BR"`, `"es-MX"`, …) at the top of a storyboard says what the
+  video is written and spoken in: narration, titles, captions and on-screen text are all in it. Without it the video uses
+  the user's own language (`me.language` in settings, set on the Settings page), and without that, `"en-US"`. Known
+  languages and their Whisper codes live in `pipeline/languages.json`; the check refuses a malformed code. Speech
+  transcription (`cut`, `footage`, recorded `voice`) and the listening check in `qa` all read the storyboard's `"language"`
+  first (falling back to `CONTENTSKILLS_LANGUAGE`, `me.language`, then `"en-US"`), using `small.en` for English and the
+  multilingual `small` model for other languages.
 - Job kind `voice` (no other inputs) narrates each shot into `voice/`, with
   word timings. Until then, timing is estimated from the word count. Only shots whose line
   changed are re-narrated. The built-in Kokoro voice (`"provider": "kokoro"`) is free. `"provider": "elevenlabs"` is a

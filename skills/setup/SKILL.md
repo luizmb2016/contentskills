@@ -35,6 +35,9 @@ The user may never have used a terminal: run every command for them, and say in 
    a role or skip this step. If they give values, change those fields in `settings.me`, then pass `me`, `audio`,
    `captions` and `voice` from `settings` as `own` to `contentskills_update_settings`, so their other preferences are
    kept. Leave `style` out: it is not a setting, and the save is refused with it.
+   Also ask, in one line, **which language their videos are in** (English, Português do Brasil, Español, …) and save it as
+   `settings.me.language` (a code such as `en-US` or `pt-BR`; the list is in `pipeline/languages.json`). Without it,
+   videos default to English and the agent asks per video.
 8. Tell the user to open `http://localhost:3000`, and that they can now say things like "make a faceless video about
    …" or "edit this video".
 
@@ -50,7 +53,8 @@ Read first, before the first video in a conversation:
 - `contentskills_get_skill` `{"id": "make-video"}`: the working playbook.
 - `contentskills_get_skill` `{"id": "video-rules"}`: the standing rules (the visual plan, pacing, the safe zone, the
   user's approval). `{"id": "reference"}` is every storyboard key, for when you need one.
-- `contentskills_get_settings`: the user's name, handle and usual voice. Ask for the name and handle if they are
-  empty or still use the defaults; never guess them.
+- `contentskills_get_settings`: the user's name, handle, language (`me.language`) and usual voice. Ask for the name and
+  handle if they are empty or still use the defaults; never guess them. If `me.language` is empty, ask which language
+  their videos are in (`make-video`, "Language first").
 
 The folder's `AGENTS.md` has the same instructions for an agent opened in it.

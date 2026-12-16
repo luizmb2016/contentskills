@@ -1,0 +1,15 @@
+{
+  "_about": "The languages a video can be written and spoken in. One storyboard has one language: its narration, titles, captions and on-screen text are written in it, and its speech transcription and quality checks follow it. 'whisper' is the language code the transcriber uses. Add a language here and every part of the pipeline can use it.",
+  "en-US": {"label": "English (United States)", "whisper": "en"},
+  "en-GB": {"label": "English (United Kingdom)", "whisper": "en"},
+  "pt-BR": {"label": "Português (Brasil)", "whisper": "pt"},
+  "pt-PT": {"label": "Português (Portugal)", "whisper": "pt"},
+  "es-ES": {"label": "Español (España)", "whisper": "es"},
+  "es-MX": {"label": "Español (México)", "whisper": "es"},
+  "fr-FR": {"label": "Français (France)", "whisper": "fr"},
+  "it-IT": {"label": "Italiano (Italia)", "whisper": "it"},
+  "de-DE": {"label": "Deutsch (Deutschland)", "whisper": "de"},
+  "ja-JP": {"label": "日本語", "whisper": "ja"},
+  "zh-CN": {"label": "中文 (简体)", "whisper": "zh"},
+  "hi-IN": {"label": "हिन्दी", "whisper": "hi"}
+}

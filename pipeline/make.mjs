@@ -14,12 +14,16 @@ import {combine, options} from './combine.mjs';
 import {qa} from './qa.mjs';
 import {requireApproval} from './approve.mjs';
 import {lockProject} from './lock.mjs';
+import {languageOf} from './timeline.js';
+import {settings} from './settings.mjs';
 
 try {
   const {project, ...rest} = options(process.argv.slice(2));
   // a full make writes out/cut.mp4, the video they watch: full size unless --scale is given. Sections stay draft size.
   if (!rest.section && !process.argv.includes('--scale')) rest.scale = 1;
   if (project) await lockProject(project);     // one render of a project at a time (pipeline/lock.mjs)
+  // The video's language reaches every step below (the speech transcriber, QA, voice): storyboard "language", else the user's own.
+  try { process.env.CONTENTSKILLS_LANGUAGE = languageOf(readStoryboard(project), settings()); } catch {}
   const step = (label, script) => {
     console.log(`\n— ${label}`);
     if (spawnSync(process.execPath, [join(root, 'pipeline', script), project], {stdio: rest.section ? ['inherit', 'ignore', 'inherit'] : 'inherit'}).status !== 0) throw Error(`Stopped at: ${label}`);

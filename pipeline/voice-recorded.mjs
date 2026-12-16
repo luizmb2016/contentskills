@@ -17,7 +17,8 @@ import {closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSy
 import {basename, extname, join, relative, resolve, sep} from 'node:path';
 import {root, readStoryboard} from './check.mjs';
 import {levelVoice, measureLoudness, transcribe} from './cut.mjs';
-import {houseLufs} from './settings.mjs';
+import {houseLufs, settings} from './settings.mjs';
+import {languageOf} from './timeline.js';
 
 // ---------------------------------------------------------------- words as they are said
 const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
@@ -401,7 +402,7 @@ The video is made from the user's recording. Ask them to record ${missing.length
 /** A second hearing: a recogniser drops or mishears words in a long recording that it gets right hearing that stretch
  * alone. A line not found is heard again, twice at most: where it should be (between the lines found around it),
  * then around its nearest take. Found, its words replace the old ones in the transcript. Returns how many it found. */
-function hearAgain(reading, heard, seconds, sound, wordsFile, dir, flags) {
+function hearAgain(reading, heard, seconds, sound, wordsFile, dir, flags, language) {
   const data = JSON.parse(readFileSync(wordsFile, 'utf8')), tried = data.heardAgain ?? [], span = join(dir, '.span.wav'), out = join(dir, '.span.json'), again = new Map();
   let words = data.words, fixed = 0;
   const found = reading.lines.filter(l => l.found);
@@ -410,7 +411,7 @@ function hearAgain(reading, heard, seconds, sound, wordsFile, dir, flags) {
     if (!again.has(stretch)) {
       again.set(stretch, null);
       if (spawnSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(from), '-to', String(to), '-i', sound, '-ac', '1', '-ar', '16000', span]).status === 0) try {
-        transcribe(span, out, {flags, quiet: true});
+        transcribe(span, out, {flags, quiet: true, language});
         again.set(stretch, JSON.parse(readFileSync(out, 'utf8')).words.map(w => ({...w, start: +(w.start + from).toFixed(3), end: +(w.end + from).toFixed(3)})));
       } catch { /* not heard: the line stays not found */ }
     }
@@ -452,6 +453,7 @@ const clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')
  * write nothing. Returns {found, lost, missing: narrated shots still not on the track, ok}. */
 export function cutTake(project, recording, {only = null, accept = [], list = false} = {}) {
   const storyboard = readStoryboard(project), lines = narrated(storyboard), dir = voiceDir(project), src = join(dir, 'src');
+  const language = languageOf(storyboard, settings());
   if (storyboard.footage) throw Error('A talking video brings its own voice: its recording is cut with `npm run cut`, not `npm run voice`.');
   if (storyboard.voice?.provider && storyboard.voice.provider !== 'recorded') throw Error(`This storyboard asks for the "${storyboard.voice.provider}" voice. To narrate it with a recording, set "voice": {"provider": "recorded"} in the storyboard first.`);
   if (!lines.length) throw Error('No shot of this storyboard has narration to line the recording up with.');
@@ -482,13 +484,13 @@ export function cutTake(project, recording, {only = null, accept = [], list = fa
   }
   // --clean: the recogniser's "write down every um" prompt makes it invent words on a recording of a few seconds
   const names = namesIn(lines), flags = ['--clean', ...(names ? ['--names', names] : [])];
-  if (!existsSync(wordsFile)) { transcribe(sound, wordsFile, {flags}); writeFileSync(wordsFile, JSON.stringify({...JSON.parse(readFileSync(wordsFile, 'utf8')), sha1}, null, 1) + '\n'); }
+  if (!existsSync(wordsFile)) { transcribe(sound, wordsFile, {flags, language}); writeFileSync(wordsFile, JSON.stringify({...JSON.parse(readFileSync(wordsFile, 'utf8')), sha1}, null, 1) + '\n'); }
   const level = soundOf(sound);
   let transcript = JSON.parse(readFileSync(wordsFile, 'utf8')), heard = onTheSound(transcript.words ?? [], level);
   if (!heard.length) throw Error(`No speech was heard in ${recording}.`);
 
   let reading = readTake(lines, heard, {only, accept}), again = 0;
-  for (let round = 0, fixed; round < 2 && (fixed = hearAgain(reading, heard, level.seconds, sound, wordsFile, src, flags)); round++) {
+  for (let round = 0, fixed; round < 2 && (fixed = hearAgain(reading, heard, level.seconds, sound, wordsFile, src, flags, language)); round++) {
     again += fixed; transcript = JSON.parse(readFileSync(wordsFile, 'utf8')); heard = onTheSound(transcript.words, level); reading = readTake(lines, heard, {only, accept});
   }
   // Cutting an older recording again (after the shots changed, or with --accept) leaves alone the lines a later

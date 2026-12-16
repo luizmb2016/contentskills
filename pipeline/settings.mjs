@@ -4,6 +4,7 @@
 import {existsSync, readFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {LANGUAGE_PATTERN} from './timeline.js';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 export const DEFAULTS_FILE = join(root, 'settings/defaults.json');
@@ -26,7 +27,8 @@ const at = (o, path) => path.split('.').reduce((v, k) => isObject(v) ? v[k] : un
 export function settingsProblems(s) {
   if (!isObject(s)) return ['The file must hold one JSON object: {"me": {...}, "audio": {...}}.'];
   return [...OBJECTS.filter(p => at(s, p) !== undefined && !isObject(at(s, p))).map(p => `"${p}" must be an object.`),
-    ...NUMBERS.filter(p => at(s, p) !== undefined && !(typeof at(s, p) === 'number' && Number.isFinite(at(s, p)))).map(p => `"${p}" must be a number, not ${JSON.stringify(at(s, p))}.`)];
+    ...NUMBERS.filter(p => at(s, p) !== undefined && !(typeof at(s, p) === 'number' && Number.isFinite(at(s, p)))).map(p => `"${p}" must be a number, not ${JSON.stringify(at(s, p))}.`),
+    ...(at(s, 'me.language') !== undefined && at(s, 'me.language') !== '' && !(typeof at(s, 'me.language') === 'string' && LANGUAGE_PATTERN.test(at(s, 'me.language'))) ? [`"me.language" is a locale code such as "en-US" or "pt-BR" (or empty: English), not ${JSON.stringify(at(s, 'me.language'))}.`] : [])];
 }
 /** The merged settings, read from disk now (the server, which runs for hours). Throws a plain sentence when settings/user.json is not valid. */
 export function readSettings() {

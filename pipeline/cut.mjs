@@ -22,7 +22,23 @@ import {join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {root} from './check.mjs';
 import {effectsPython, transcribePython, transcribeModels} from './tools.mjs';
-import {houseLufs} from './settings.mjs';
+import {houseLufs, settings} from './settings.mjs';
+import {languageOf} from './timeline.js';
+
+const languages = JSON.parse(readFileSync(join(root, 'pipeline/languages.json'), 'utf8'));
+
+/** The video's language for a project: its storyboard's "language", else CONTENTSKILLS_LANGUAGE, else settings me.language, else en-US. */
+export function projectLanguage(project) {
+  let storyboard = null;
+  if (project) {
+    const file = join(root, 'projects', project, 'storyboard.json');
+    if (existsSync(file)) try { storyboard = JSON.parse(readFileSync(file, 'utf8')); } catch { /* broken or partial storyboard: fall back */ }
+  }
+  const fromStoryboard = typeof storyboard?.language === 'string' && storyboard.language.trim() ? storyboard.language.trim() : null;
+  if (fromStoryboard) return fromStoryboard;
+  const fromEnv = typeof process.env.CONTENTSKILLS_LANGUAGE === 'string' && process.env.CONTENTSKILLS_LANGUAGE.trim() ? process.env.CONTENTSKILLS_LANGUAGE.trim() : null;
+  return fromEnv ?? languageOf(null, settings());
+}
 
 const FADE = .008, HIGHPASS = 'highpass=f=80', CEILING = -1.5, CEILING_MARGIN = 1;
 // The house level: the user's voice loudness from settings (audio.voiceLufs; default -14, the social-video level), with
@@ -35,8 +51,11 @@ export function measureLoudness(file, filters = [], target = '') {
   return JSON.parse(stderr.slice(stderr.lastIndexOf('{'), stderr.lastIndexOf('}') + 1));
 }
 /** Transcribe a recording locally into {words: [{text, start, end}]}. */
-export function transcribe(video, output, {flags = [], quiet = false} = {}) {
-  const r = spawnSync(transcribePython(), [join(root, 'pipeline/transcribe.py'), video, output, transcribeModels(), ...flags], {stdio: ['ignore', quiet ? 'ignore' : 'inherit', quiet ? 'ignore' : 'inherit']});
+export function transcribe(video, output, {flags = [], quiet = false, language} = {}) {
+  const code = language || process.env.CONTENTSKILLS_LANGUAGE || settings().me?.language || 'en-US';
+  const whisper = languages[code]?.whisper ?? code.split('-')[0];
+  const langFlags = flags.includes('--language') ? [] : ['--language', whisper];
+  const r = spawnSync(transcribePython(), [join(root, 'pipeline/transcribe.py'), video, output, transcribeModels(), ...flags, ...langFlags], {stdio: ['ignore', quiet ? 'ignore' : 'inherit', quiet ? 'ignore' : 'inherit']});
   if (r.status !== 0) throw Error('Transcribing failed.');
 }
 
@@ -45,14 +64,14 @@ export function transcribe(video, output, {flags = [], quiet = false} = {}) {
  * and the lost words, so the repeated-take and pause rules never see them. Every word longer than 0.7 s gets its
  * stretch (2 s either side) transcribed again on its own; when that hears more words, they replace the old ones.
  * Then cut.py's repeated-take rule can find the false start. Marks the file so it is done once. */
-function refine(source, wordsFile, dir) {
+function refine(source, wordsFile, dir, language) {
   const data = JSON.parse(readFileSync(wordsFile, 'utf8')); if (data.refined) return;
   let words = data.words; const long = words.filter(w => w.end - w.start > .7), wav = join(dir, '.span.wav'), out = join(dir, '.span.json');
   let fixed = 0;
   for (const w of long) {
     const from = Math.max(0, w.start - 2), to = w.end + 2;
     run('ffmpeg', ['-v', 'error', '-y', '-ss', String(from), '-to', String(to), '-i', source, '-vn', '-ac', '1', '-ar', '16000', wav], 'Cutting a stretch to re-check');
-    try { transcribe(wav, out); } catch { continue; }
+    try { transcribe(wav, out, {language}); } catch { continue; }
     const heard = JSON.parse(readFileSync(out, 'utf8')).words.map(x => ({...x, start: +(x.start + from).toFixed(3), end: +(x.end + from).toFixed(3)}))
       .filter(x => x.start >= from + .3 && x.end <= to - .3);      // the edges of a stretch are heard badly
     if (!heard.length) continue;
@@ -124,9 +143,10 @@ else if (process.argv[1] === fileURLToPath(import.meta.url)) try {
   if (!/^[a-z0-9-]+$/.test(project || '') || !video) throw Error('Usage: node pipeline/cut.mjs <project> <video file> [words.json] [--list] [--gap 0.15] [--drop 12-15,40] [--keep 3-4] [--sounds 12.3-12.9]');
   const source = resolve(video), dir = join(root, 'projects', project, 'edit'), target = Number(argv[argv.indexOf('--lufs') + 1]) || HOUSE();
   mkdirSync(dir, {recursive: true});
+  const language = projectLanguage(project);
   const rawWords = join(dir, 'raw-words.json'), planFile = join(dir, '.plan.json'), rough = join(dir, '.rough.mov'), clean = join(dir, 'clean.mp4');
-  if (given) copyFileSync(resolve(given), rawWords); else if (!existsSync(rawWords)) transcribe(source, rawWords);
-  if (!given) refine(source, rawWords, dir);
+  if (given) copyFileSync(resolve(given), rawWords); else if (!existsSync(rawWords)) transcribe(source, rawWords, {language});
+  if (!given) refine(source, rawWords, dir, language);
 
   run(effectsPython(), [join(root, 'pipeline/cut.py'), source, rawWords, planFile, ...argv.filter((a, i) => forPlan.includes(a) || forPlan.includes(argv[i - 1]))], 'Planning the cut');
   const plan = JSON.parse(readFileSync(planFile, 'utf8')); rmSync(planFile);
