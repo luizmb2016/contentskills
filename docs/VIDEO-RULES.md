@@ -488,7 +488,8 @@ in the caption on screen, so a phrase must not span a shot cut, and the last wor
 
 The narration goes in `voice/`, timed word by word in `voice/voice.json`. The
 storyboard's `"voice": {"provider": …}` decides; without it a project keeps its recording, else `voice.provider` in settings.
-- `kokoro`: the free built-in voice.
+- `kokoro`: the free built-in offline voice (default). Follows `"language"`: `en-US` keeps `af_maple` (`kokoro-v1.1-zh`),
+  and `en-GB`, `pt-BR`, `es-ES`, `es-MX`, `fr-FR` and `it-IT` use the offline multilingual `kokoro-v1.0` model installed beside it.
 - `elevenlabs`: billed to the user's own ElevenLabs key, which they add under "Connect and settings" (`/settings`) in
   the web app; the job is refused until they have. Never ask for the key in chat. It makes one call per shot with exact word timings; `"speed"`
   is applied afterwards with ffmpeg (ElevenLabs' own speed setting stops at 1.2). Paid voices cost money: ask first.

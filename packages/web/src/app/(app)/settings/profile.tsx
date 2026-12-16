@@ -144,7 +144,7 @@ export function Profile() {
               value={provider}
               onChange={(value) => value && setProvider(value)}
               data={[
-                { value: 'kokoro', label: 'Built-in voice' },
+                { value: 'kokoro', label: 'Built-in voice (offline, free)' },
                 { value: 'recorded', label: 'My own recording' },
                 { value: 'elevenlabs', label: 'ElevenLabs (your own key)' },
               ]}

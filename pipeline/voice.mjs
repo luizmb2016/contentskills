@@ -12,7 +12,7 @@ import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
 import {root, readStoryboard, readVoice} from './check.mjs';
 import {settings} from './settings.mjs';
-import {voiceProvider} from './timeline.js';
+import {voiceProvider, languageOf} from './timeline.js';
 import {voicePython, voiceModels} from './tools.mjs';
 import {checkRecorded, cutTake} from './voice-recorded.mjs';
 
@@ -27,8 +27,10 @@ try {
   if (!option('--from') && ['--shot', '--accept', '--list'].some(flag => argv.includes(flag))) throw Error('--shot, --accept and --list go with --from <recording>.');
   if (option('--from')) { if (!cutTake(project, option('--from'), {only: ids('--shot') ?? null, accept: ids('--accept') ?? [], list: argv.includes('--list')}).ok) process.exitCode = 1; process.exit(); }
   const provider = voiceProvider(storyboard, readVoice(project), settings());
+  const language = languageOf(storyboard, settings()), languageArgs = ['--language', language];
+  process.env.CONTENTSKILLS_LANGUAGE = language;
   if (provider === 'recorded') checkRecorded(project);
   else if (provider === 'elevenlabs') process.exitCode = spawnSync(voicePython(), [eleven, join(root, 'projects', project)], {stdio: 'inherit'}).status ?? 1;
-  else if (provider === 'kokoro') process.exitCode = spawnSync(voicePython(), [join(root, 'pipeline/voice.py'), join(root, 'projects', project), voiceModels()], {stdio: 'inherit'}).status ?? 1;
+  else if (provider === 'kokoro') process.exitCode = spawnSync(voicePython(), [join(root, 'pipeline/voice.py'), join(root, 'projects', project), voiceModels(), ...languageArgs], {stdio: 'inherit'}).status ?? 1;
   else throw Error(`Unknown voice "${provider}" (the storyboard's "voice": {"provider": …}, or voice.provider in settings).`);
 } catch (error) { console.error(error.message); process.exitCode = 1; }
