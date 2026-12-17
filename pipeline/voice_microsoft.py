@@ -31,19 +31,23 @@ MAX_SEGMENTS_PER_SHOT = 25
 MAX_SYNTHESIS_CALLS = 200
 
 
+def fail_config(msg):
+    """Stop with exit code 2 for configuration, consent, or validation errors (never treated as a network fallback by voice.mjs)."""
+    print(msg, file=sys.stderr)
+    sys.exit(2)
+
+
 def require_consent():
     """Enforce explicit user opt-in at the network boundary (even when voice_microsoft.py is invoked directly)."""
     if os.environ.get('CONTENTSKILLS_ALLOW_MICROSOFT') == '1':
         return
     if settings().get('voice', {}).get('provider') == 'microsoft':
         return
-    print(
+    fail_config(
         'Microsoft neural voice sends narration text to Microsoft over the internet and is disabled by default. '
         'Enable it in Settings (Voice -> Microsoft neural voice, or voice.provider: "microsoft" in settings/user.json), '
-        'or set CONTENTSKILLS_ALLOW_MICROSOFT=1.',
-        file=sys.stderr,
+        'or set CONTENTSKILLS_ALLOW_MICROSOFT=1.'
     )
-    sys.exit(2)
 
 
 def words_from_boundaries(events):
@@ -201,13 +205,24 @@ def main():
     language = language_arg()
     s = {'provider': 'microsoft', 'language': language, 'speed': 1.0, **storyboard.get('voice', {})}
     s['language'] = language
-    s['voice'] = s.get('voice') or entry(language)['microsoft']
+    try:
+        lang_row = entry(language)
+    except SystemExit as err:
+        fail_config(str(err))
+    s['voice'] = s.get('voice') or lang_row['microsoft']
     if not s['voice'].startswith(language + '-'):
         print(f"  note: the voice {s['voice']} is not a {language} voice, so it will not speak {language} well.", file=sys.stderr)
-    if s['provider'] != 'microsoft': sys.exit(f"voice_microsoft.py narrates only the 'microsoft' provider (storyboard asks for '{s['provider']}').")
+    if s['provider'] != 'microsoft':
+        fail_config(f"voice_microsoft.py narrates only the 'microsoft' provider (storyboard asks for '{s['provider']}').")
     english_terms = s.get('englishTerms') or []
+    if not isinstance(english_terms, list) or any(not isinstance(t, str) or not t.strip() for t in english_terms):
+        fail_config('"voice.englishTerms" must be a list of non-empty strings.')
     english_voice = s.get('englishVoice') or s['voice']
+    if not isinstance(english_voice, str) or not english_voice.strip():
+        fail_config('"voice.englishVoice" must be a non-empty string.')
     english_speak = s.get('englishSpeak') or {}
+    if not isinstance(english_speak, dict) or any(not isinstance(k, str) or not isinstance(v, str) or not k.strip() or not v.strip() for k, v in english_speak.items()):
+        fail_config('"voice.englishSpeak" must be an object mapping strings to spoken pronunciation strings.')
     out = project / 'voice'; out.mkdir(exist_ok=True)
     index_file = out / 'voice.json'
     previous = json.loads(index_file.read_text(encoding='utf-8')) if index_file.exists() else {}
@@ -217,7 +232,7 @@ def main():
     for shot in storyboard['shots']:
         # A shot id becomes a file name here: the same rule as the check (pipeline/timeline.js), so it cannot name a path.
         if not re.fullmatch(r'[a-z0-9-]+', str(shot.get('id') or '')):
-            sys.exit(f"Shot {str(shot.get('id'))[:40]!r} needs an \"id\" made of lowercase letters, digits and dashes. Run the check on the storyboard first.")
+            fail_config(f"Shot {str(shot.get('id'))[:40]!r} needs an \"id\" made of lowercase letters, digits and dashes. Run the check on the storyboard first.")
         text = (shot.get('narration') or '').strip()
         if not text: continue
         raw = out / f"{shot['id']}.ms.json"
@@ -227,15 +242,15 @@ def main():
                 try:
                     parts = split_bilingual(text, english_terms)
                 except ValueError as err:
-                    sys.exit(f"Shot {shot['id']!r}: {err}")
+                    fail_config(f"Shot {shot['id']!r}: {err}")
                 needed = len(parts)
                 if synthesis_calls + needed > MAX_SYNTHESIS_CALLS:
-                    sys.exit(f'Microsoft narration exceeded the per-run limit of {MAX_SYNTHESIS_CALLS} synthesis requests.')
+                    fail_config(f'Microsoft narration exceeded the per-run limit of {MAX_SYNTHESIS_CALLS} synthesis requests.')
                 audio, words = asyncio.run(synthesize_bilingual(text, s['voice'], english_voice, english_terms, english_speak, parts=parts))
                 synthesis_calls += needed
             else:
                 if synthesis_calls + 1 > MAX_SYNTHESIS_CALLS:
-                    sys.exit(f'Microsoft narration exceeded the per-run limit of {MAX_SYNTHESIS_CALLS} synthesis requests.')
+                    fail_config(f'Microsoft narration exceeded the per-run limit of {MAX_SYNTHESIS_CALLS} synthesis requests.')
                 audio, words = asyncio.run(synthesize(text, s['voice']))
                 synthesis_calls += 1
             old = {'text': text, 'audio': base64.b64encode(audio).decode(), 'words': words}

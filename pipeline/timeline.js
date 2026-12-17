@@ -163,6 +163,31 @@ export function languageProblem(code, field = 'language') {
 }
 export const languageOf = (storyboard, settings) => [storyboard?.language, settings?.me?.language].find(l => typeof l === 'string' && l.trim())?.trim() ?? 'en-US';
 
+/** Validation problems for bilingual Microsoft voice options in `storyboard.voice`. */
+function voiceProblems(voice) {
+  const problems = [];
+  if (!isObject(voice)) return problems;
+  const {englishTerms, englishVoice, englishSpeak} = voice;
+  if (englishTerms !== undefined) {
+    if (!Array.isArray(englishTerms) || englishTerms.some(t => typeof t !== 'string' || !t.trim())) {
+      problems.push('"voice.englishTerms" must be a list of non-empty strings (at most 50 unique terms, each at most 80 characters).');
+    } else {
+      const clean = [...new Set(englishTerms.map(t => t.trim()))];
+      if (clean.length > 50) problems.push(`"voice.englishTerms" has ${clean.length} unique entries (maximum 50).`);
+      if (clean.some(t => t.length > 80)) problems.push('"voice.englishTerms" entries must be at most 80 characters each.');
+    }
+  }
+  if (englishVoice !== undefined && !(typeof englishVoice === 'string' && englishVoice.trim())) {
+    problems.push('"voice.englishVoice" must be a non-empty voice name such as "en-US-AvaNeural".');
+  }
+  if (englishSpeak !== undefined) {
+    if (!isObject(englishSpeak) || Object.entries(englishSpeak).some(([k, v]) => !k.trim() || typeof v !== 'string' || !v.trim())) {
+      problems.push('"voice.englishSpeak" must be an object mapping terms to non-empty pronunciation strings (e.g. {"MCP": "M C P"}).');
+    }
+  }
+  return problems;
+}
+
 /**
  * The narration as the stretches of sound a player plays.
  *
@@ -308,6 +333,7 @@ export function checkStoryboard(storyboard, library, sfx = null, libraryOf = nul
   for (const shot of shots) for (const [k] of entriesOf(shot.camera?.kicks, problems, `Shot "${shot.id}": camera "kicks"`, i => `Shot "${shot.id}": camera kick ${i + 1}`, ENTRY.kick)) if (!(k.at >= 0)) problems.push(`Shot "${shot.id}": camera kick needs "at" in seconds into the shot.`);
   if (!storyboard.title) problems.push('Missing "title".');
   if (storyboard.language != null) { const err = languageProblem(storyboard.language); if (err) problems.push(err); }
+  problems.push(...voiceProblems(storyboard.voice));
   if (!Array.isArray(storyboard.shots) || storyboard.shots.length === 0) return [...problems, 'A storyboard needs at least one shot in "shots".'];
   if (storyboard.captions && !library.captions.has(storyboard.captions)) problems.push(`Unknown caption style "${storyboard.captions}". Options: ${[...library.captions].join(', ')}.`);
   const seen = new Set();
@@ -538,6 +564,7 @@ export function checkFootageStoryboard(storyboard, library, libraryOf = () => li
   const problems = eventSoundProblems(storyboard, sfx), duration = storyboard.footage?.duration;
   if (!storyboard.footage?.file || !(duration > 0)) return ['"footage" needs "file" and "duration". Start footage projects with: npm run footage <project> <video>'];
   if (storyboard.language != null) { const err = languageProblem(storyboard.language); if (err) problems.push(err); }
+  problems.push(...voiceProblems(storyboard.voice));
   const lib = (item, label) => { if (!item.theme) return library; try { return libraryOf(item.theme); } catch (error) { problems.push(`${label}: ${error.message.split('\n')[0]}`); return null; } };
   if (storyboard.captions && !library.captions.has(storyboard.captions)) problems.push(`Unknown caption style "${storyboard.captions}". Options: ${[...library.captions].join(', ')}.`);
   // Each list: a list that is not a list, or an entry that is not an object, is one problem and the rest is still checked.

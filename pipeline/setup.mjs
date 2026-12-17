@@ -146,7 +146,7 @@ try {
   if (MICROSOFT) {
     if (spawnSync(paths.voicePython, ['-c', 'import edge_tts']).status !== 0) {
       console.log('… installing optional Microsoft voice package (edge-tts)');
-      run('uv', ['pip', 'install', '--quiet', ...(LITE ? ['--no-cache'] : []), '--python', paths.voicePython, '-r', join(root, 'pipeline', 'requirements-voice-microsoft.txt')]);
+      run('uv', ['pip', 'install', '--quiet', '--require-hashes', '--no-deps', ...(LITE ? ['--no-cache'] : []), '--python', paths.voicePython, '-r', join(root, 'pipeline', 'requirements-voice-microsoft.txt')]);
       if (spawnSync(paths.voicePython, ['-c', 'import edge_tts']).status !== 0) throw Error('edge-tts installed but does not import correctly');
     }
     console.log('✓ optional Microsoft voice (edge-tts)');

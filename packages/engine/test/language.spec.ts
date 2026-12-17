@@ -70,4 +70,18 @@ describe('the language a video is written and spoken in', () => {
       '"me.language" is a locale code such as "en-US" or "pt-BR" (or empty: English).',
     ]);
   });
+
+  it('validates bilingual voice.englishTerms, englishVoice, and englishSpeak on save', () => {
+    const ok = structuredClone(faceless) as Storyboard;
+    ok.language = 'pt-BR';
+    ok.voice = { provider: 'microsoft', englishVoice: 'en-US-AvaNeural', englishTerms: ['OpenAI', 'MCP'], englishSpeak: { MCP: 'M C P' } };
+    expect(check(ok).problems).toEqual([]);
+
+    const bad = structuredClone(faceless) as Storyboard;
+    bad.voice = { provider: 'microsoft', englishTerms: Array.from({ length: 51 }, (_, i) => `term${i}`), englishVoice: '', englishSpeak: ['not-an-object'] };
+    const probs = check(bad).problems;
+    expect(probs.some((p) => p.includes('englishTerms') && p.includes('maximum 50'))).toBe(true);
+    expect(probs.some((p) => p.includes('englishVoice'))).toBe(true);
+    expect(probs.some((p) => p.includes('englishSpeak'))).toBe(true);
+  });
 });
