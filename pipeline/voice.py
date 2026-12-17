@@ -34,10 +34,10 @@ out = project / 'voice'; out.mkdir(exist_ok=True)
 index_file = out / 'voice.json'
 previous = json.loads(index_file.read_text(encoding='utf-8')) if index_file.exists() else {}
 
-def need_model(*files, label):
+def need_model(*files, label, cmd='npm run setup'):
     missing = [f for f in files if not (models / f).exists()]
     if missing:
-        sys.exit(f'{label} ({", ".join(missing)}) is not installed yet. Run:  npm run setup')
+        sys.exit(f'{label} ({", ".join(missing)}) is not installed yet. Run:  {cmd}')
 
 options = ort.SessionOptions(); options.intra_op_num_threads = 4
 if model_id == 'v1.1':
@@ -45,13 +45,13 @@ if model_id == 'v1.1':
     session = ort.InferenceSession(str(models / 'kokoro-v1.1-zh.onnx'), sess_options=options, providers=['CPUExecutionProvider'])
     kokoro = Kokoro.from_session(session, str(models / 'voices-v1.1-zh.bin'), vocab_config=str(models / 'config.json'))
 else:
-    need_model('kokoro-v1.0.onnx', 'voices-v1.0.bin', label=f'The offline multilingual voice model for {language}')
+    need_model('kokoro-v1.0.onnx', 'voices-v1.0.bin', label=f'The offline multilingual voice model for {language}', cmd='npm run setup -- --multilingual')
     session = ort.InferenceSession(str(models / 'kokoro-v1.0.onnx'), sess_options=options, providers=['CPUExecutionProvider'])
     kokoro = Kokoro.from_session(session, str(models / 'voices-v1.0.bin'))
 
-if settings['voice'] not in kokoro.get_voices():
-    print(f"  note: Kokoro ({model_id}) has no voice named {settings['voice']}; using {row['voice']}.", file=sys.stderr)
-    settings['voice'] = row['voice']
+available_voices = sorted(kokoro.get_voices())
+if settings['voice'] not in available_voices:
+    sys.exit(f"Kokoro ({model_id}) has no voice named \"{settings['voice']}\". Default for {language}: {row['voice']}. Available: {', '.join(available_voices)}.")
 
 same_voice = (
     all(previous.get(k) == settings[k] for k in ('provider', 'voice', 'speed'))

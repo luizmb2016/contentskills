@@ -62,7 +62,8 @@ which the rough draft fills in.
   word timings. Until then, timing is estimated from the word count. Only shots whose line
   changed are re-narrated. The built-in Kokoro voice (`"provider": "kokoro"`, offline, free) follows the video's
   `"language"`: `"en-US"` keeps the existing `kokoro-v1.1-zh` model (`af_maple`) with exact model timings, and
-  `"en-GB"`, `"pt-BR"`, `"es-ES"`, `"es-MX"`, `"fr-FR"` and `"it-IT"` use `kokoro-v1.0` installed beside it (`npm run setup`).
+  `"en-GB"`, `"pt-BR"`, `"es-ES"`, `"es-MX"`, `"fr-FR"` and `"it-IT"` use `kokoro-v1.0` installed beside it on request
+  (`npm run setup -- --multilingual`, or automatically during `npm run setup` when `me.language` uses `v1.0`).
   Languages without an offline Kokoro row in `pipeline/languages.json` need `"recorded"` or `"elevenlabs"`. `"provider": "elevenlabs"` is a
   paid voice billed to the user's own ElevenLabs key: the job is refused until they have added it under "Connect and
   settings" (`/settings`) in the web app. It works on shot storyboards only; a talking-head video brings its own voice.

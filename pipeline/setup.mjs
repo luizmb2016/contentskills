@@ -17,14 +17,23 @@
 //   npm run setup -- --media   only the example and gallery videos (for a lite install that wants the gallery)
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readSync, closeSync, renameSync, rmSync, statSync} from 'node:fs';
+import {cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readSync, closeSync, renameSync, rmSync, statSync} from 'node:fs';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {join} from 'node:path';
-import {root, tools, paths, voiceModelFiles, findFile, browserName} from './tools.mjs';
+import {root, tools, paths, voiceModelFiles, multilingualVoiceModelFiles, findFile, browserName} from './tools.mjs';
 
 const WIN = process.platform === 'win32';
 const LITE = process.argv.includes('--lite'), MEDIA_ONLY = process.argv.includes('--media');
+const userNeedsMultilingualVoice = () => {
+  try {
+    const lang = JSON.parse(readFileSync(join(root, 'settings/user.json'), 'utf8'))?.me?.language;
+    if (!lang) return false;
+    const table = JSON.parse(readFileSync(join(root, 'pipeline/languages.json'), 'utf8'));
+    return table[lang]?.kokoro?.model === 'v1.0';
+  } catch { return false; }
+};
+const MULTILINGUAL = process.argv.includes('--multilingual') || userNeedsMultilingualVoice();
 // Windows on ARM: OpenCV, the speech tools and the voice runtime publish no ARM builds for Windows, so the environments
 // use the x64 Python there (Windows runs it through its built-in emulation). Everywhere else: the machine's own Python.
 const WIN_ARM = WIN && [process.arch, process.env.PROCESSOR_ARCHITECTURE, process.env.PROCESSOR_ARCHITEW6432].some(a => /arm64/i.test(a ?? ''));
@@ -141,7 +150,8 @@ try {
   else if (!LITE) console.log('· speech model small.en will be downloaded the first time footage is transcribed');
 
   mkdirSync(paths.voiceModels, {recursive: true});
-  for (const file of voiceModelFiles) {
+  const modelsToFetch = [...voiceModelFiles, ...(MULTILINGUAL ? multilingualVoiceModelFiles : [])];
+  for (const file of modelsToFetch) {
     const target = join(paths.voiceModels, file.name);
     if (!existsSync(target) || await sha256(target) !== file.sha256) {
       console.log(`… downloading ${file.name}`);
