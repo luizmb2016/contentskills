@@ -34,8 +34,14 @@ const run = (command, argv, what) => { if (spawnSync(command, argv, {stdio: 'inh
 const since = t0 => `${((performance.now() - t0) / 1000).toFixed(1)} s`;
 const timed = (label, work) => { const t = performance.now(), result = work(); console.log(`${label[0].toUpperCase() + label.slice(1)}: ${since(t)}`); return result; };
 const DEFAULT_JOBS = Math.max(1, Math.min(8, Number(process.env.CONTENTSKILLS_JOBS) || (browserGpuMode() === 'swiftshader' ? 4 : 8)));
-const X264_PRESET = (process.env.CONTENTSKILLS_X264_PRESET ?? '').trim();
-const X264_PRESET_ARGS = X264_PRESET ? ['-preset', X264_PRESET] : [];
+const X264_PRESETS = ['ultrafast', 'superfast', 'veryfast', 'faster', 'fast', 'medium', 'slow', 'slower', 'veryslow', 'placebo'];
+function x264PresetArgs() {
+  const preset = (process.env.CONTENTSKILLS_X264_PRESET ?? '').trim();
+  if (!preset) return [];
+  if (!X264_PRESETS.includes(preset)) throw Error(`Invalid CONTENTSKILLS_X264_PRESET="${preset}". Valid x264 presets: ${X264_PRESETS.join(', ')}.`);
+  return ['-preset', preset];
+}
+const X264_PRESET_ARGS = x264PresetArgs();
 const COMPOSITORS = Math.max(1, Math.min(8, Number(process.env.CONTENTSKILLS_COMPOSITORS) || Math.max(2, cpus().length - 4)));      // compositing processes at once (each is one core of numpy plus an encoder)
 const PAD = .5;      // a section preview starts this long before the section and runs this long after it, so the transitions at its edges are whole
 /** Shader transitions: a pass over the finished picture (GPU, pipeline/transitions.py). Audio in `from` is carried over. */

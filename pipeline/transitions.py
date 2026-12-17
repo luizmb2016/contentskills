@@ -39,6 +39,8 @@ width, height = int(probe.get(cv2.CAP_PROP_FRAME_WIDTH)), int(probe.get(cv2.CAP_
 
 # Second read: render.
 preset = os.environ.get('CONTENTSKILLS_X264_PRESET', '').strip()
+if preset and preset not in ('ultrafast', 'superfast', 'veryfast', 'faster', 'fast', 'medium', 'slow', 'slower', 'veryslow', 'placebo'):
+    sys.exit(f'Invalid CONTENTSKILLS_X264_PRESET={preset!r}. Valid x264 presets: ultrafast, superfast, veryfast, faster, fast, medium, slow, slower, veryslow, placebo.')
 encoder = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{width}x{height}', '-r', str(plan['fps']), '-i', 'pipe:0', '-i', source,
                             '-map', '0:v', '-map', '1:a?', '-c:v', 'libx264', '-crf', '16', *(('-preset', preset) if preset else ()), '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', output], stdin=subprocess.PIPE)
 for index, image in enumerate(frames_of(source)):

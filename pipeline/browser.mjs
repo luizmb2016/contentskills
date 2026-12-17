@@ -8,10 +8,13 @@ import {start} from '../dashboard/serve.mjs';
 import {guardBrowser, guardPage} from './net-guard.mjs';
 import {browserBinary} from './tools.mjs';
 
+const VALID_GPU_MODES = ['swiftshader', 'auto', 'vulkan', 'gl-egl'];
+let warnedUnknownGpu = null;
+
 /**
  * Selects the ANGLE backend for headless Chrome.
  * Defaults to 'swiftshader' (matching existing software rendering).
- * Opt in to hardware acceleration with CONTENTSKILLS_BROWSER_GPU=vulkan, gl-egl,
+ * Opt in to Linux hardware acceleration with CONTENTSKILLS_BROWSER_GPU=vulkan, gl-egl,
  * or auto (uses Vulkan on Linux when /dev/dri/renderD128 is available, else SwiftShader).
  */
 export function browserGpuMode() {
@@ -20,6 +23,10 @@ export function browserGpuMode() {
   if (raw === 'egl' || raw === 'gl-egl') return 'gl-egl';
   if (raw === 'vulkan') return 'vulkan';
   if (raw === 'auto') return process.platform === 'linux' && existsSync('/dev/dri/renderD128') ? 'vulkan' : 'swiftshader';
+  if (warnedUnknownGpu !== raw) {
+    warnedUnknownGpu = raw;
+    console.warn(`Unknown CONTENTSKILLS_BROWSER_GPU="${raw}" (valid: ${VALID_GPU_MODES.join(', ')}); falling back to swiftshader.`);
+  }
   return 'swiftshader';
 }
 

@@ -20,6 +20,7 @@
 // When in doubt a frame is drawn again: a piece that loads things in ways this file cannot follow is fingerprinted
 // with its whole theme. `--no-cache` ignores the cache altogether and draws everything.
 import {settings} from './settings.mjs';
+import {browserGpuMode} from './browser.mjs';
 import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync} from 'node:fs';
 import {register} from 'node:module';
@@ -87,8 +88,11 @@ function codeClosure(entries, skip = () => false) {
  */
 const DRAW_ENTRIES = ['pipeline/draft/index.html', 'pipeline/draft/player.js', 'pipeline/draft/footage.js'];
 // pipeline/browser.mjs (how Chrome is opened) counts as one file: what it imports is the local server, which draws nothing
-const baseStamp = browser => memo(lazy, 'base:' + browser, () => sha([VERSION, codeClosure(DRAW_ENTRIES, rel => rel === 'library/_shared/inspect.js'), fileStamp(join(root, 'pipeline/browser.mjs')), browser && fileStamp(browser),
-  JSON.stringify(settings().me ?? {})]));   // the user's name, handle, … fill `{me.x}` piece defaults (pipeline/settings.mjs)
+const baseStamp = browser => {
+  const gpu = browserGpuMode();
+  return memo(lazy, 'base:' + browser + ':' + gpu, () => sha([VERSION, codeClosure(DRAW_ENTRIES, rel => rel === 'library/_shared/inspect.js'), fileStamp(join(root, 'pipeline/browser.mjs')), browser && fileStamp(browser), gpu,
+    JSON.stringify(settings().me ?? {})]));   // the user's name, handle, … fill `{me.x}` piece defaults (pipeline/settings.mjs)
+};
 /** A theme without its pieces (each has its own fingerprint), its captions (theirs too) and its effects and transitions (applied later, in Python). */
 const themeStamp = theme => memo(lazy, 'theme:' + theme, () => fingerprint([`library/${themePath(theme)}`], rel => /^library\/(?:themes\/[^/]+|ui\/[^/]+)\/(effects|transitions|captions|[^/]+\/pieces|lottie\/animations)$/.test(rel)));
 const captionStamp = theme => memo(lazy, 'captions:' + theme, () => sha([fingerprint([`library/${themePath(theme)}/captions`]), themeStamp(theme)]));

@@ -36,6 +36,8 @@ def encoder_for(chunk):
     """One chunk's encoder. It writes beside the final name and is moved into place when complete, so a killed run leaves no half chunk."""
     chunk['tmp'] = f"{chunk['file']}.{os.getpid()}.tmp.mp4"; Path(chunk['file']).parent.mkdir(parents=True, exist_ok=True)
     preset = os.environ.get('CONTENTSKILLS_X264_PRESET', '').strip()
+    if preset and preset not in ('ultrafast', 'superfast', 'veryfast', 'faster', 'fast', 'medium', 'slow', 'slower', 'veryslow', 'placebo'):
+        sys.exit(f'Invalid CONTENTSKILLS_X264_PRESET={preset!r}. Valid x264 presets: ultrafast, superfast, veryfast, faster, fast, medium, slow, slower, veryslow, placebo.')
     return subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{w}x{h}', '-r', str(fps), '-i', 'pipe:0', '-sws_flags', 'accurate_rnd+full_chroma_int',
                              '-c:v', 'libx264', '-crf', '18', *(('-preset', preset) if preset else ()), '-pix_fmt', 'yuv420p', chunk['tmp']], stdin=subprocess.PIPE)
 def finish(chunk, encoder):

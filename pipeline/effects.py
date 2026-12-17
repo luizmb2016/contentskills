@@ -18,6 +18,8 @@ x, y, w, h = (plan['roi'][k] for k in ('x', 'y', 'width', 'height'))
 # How strongly an effect shows across its window: fade away after a cut, build toward one, hold, or swell in the middle.
 strength = {'in': lambda p: 1 - smooth(p), 'out': smooth, 'all': lambda p: 1, 'pulse': lambda p: math.sin(math.pi * p) ** 2}
 preset = os.environ.get('CONTENTSKILLS_X264_PRESET', '').strip()
+if preset and preset not in ('ultrafast', 'superfast', 'veryfast', 'faster', 'fast', 'medium', 'slow', 'slower', 'veryslow', 'placebo'):
+    sys.exit(f'Invalid CONTENTSKILLS_X264_PRESET={preset!r}. Valid x264 presets: ultrafast, superfast, veryfast, faster, fast, medium, slow, slower, veryslow, placebo.')
 encoder = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{width}x{height}', '-r', str(plan['fps']), '-i', 'pipe:0',
                             '-c:v', 'libx264', '-crf', '18', *(('-preset', preset) if preset else ()), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', output], stdin=subprocess.PIPE)
 frame = start = plan.get('first', 0)

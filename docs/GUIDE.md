@@ -326,13 +326,15 @@ script, say *"set me up, the lite way"*: it is about 1 GB instead of 2.5 GB and 
 **Faster local renders (opt-in)**
 
 By default, headless Chrome renders with SwiftShader (software rendering, 4 worker browsers) and FFmpeg uses x264's default
-`medium` preset so output stays consistent across machines. On a desktop with a GPU, you can opt in to faster local renders
-with environment variables:
+`medium` preset so output stays consistent across machines. You can opt in to faster local renders with environment variables:
 
-- `CONTENTSKILLS_BROWSER_GPU`: defaults to `swiftshader`. Set `vulkan`, `gl-egl`, or `auto` (uses Vulkan on Linux when
-  `/dev/dri/renderD128` is present, else SwiftShader). Chromium's built-in GPU blocklist stays enabled so incompatible
-  drivers still fall back safely. When hardware GPU is active, default browser concurrency scales from 4 to 8 (override
-  anytime with `CONTENTSKILLS_JOBS`).
-- `CONTENTSKILLS_X264_PRESET`: unset by default (FFmpeg's default `medium`). Set any valid `libx264` preset such as
-  `veryfast` or `fast` to trade slightly larger file sizes for faster encoding across the combine, composite, effects and
-  transitions passes.
+- `CONTENTSKILLS_BROWSER_GPU`: defaults to `swiftshader`. On Linux desktops with a GPU, set `vulkan`, `gl-egl`, or `auto`
+  (uses Vulkan on Linux when `/dev/dri/renderD128` is present, else SwiftShader). There is currently no dedicated macOS GPU
+  mode (macOS stays on SwiftShader, and unknown values print a warning and fall back to SwiftShader). Chromium's built-in
+  GPU blocklist stays enabled so incompatible drivers still fall back safely, and the frame cache key includes the GPU mode
+  so GPU and SwiftShader frames never mix. When hardware GPU is active, default browser concurrency scales from 4 to 8
+  (override anytime with `CONTENTSKILLS_JOBS`).
+- `CONTENTSKILLS_X264_PRESET`: unset by default (FFmpeg's default `medium`). Set any valid `libx264` preset (`ultrafast`,
+  `superfast`, `veryfast`, `faster`, `fast`, `medium`, `slow`, `slower`, `veryslow`, `placebo`) — validated at startup
+  before drawing frames — to trade slightly larger file sizes for faster encoding across the combine, composite, effects
+  and transitions passes.
