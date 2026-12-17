@@ -48,13 +48,29 @@ def verify_pinned(model_dir, name):
     if not spec:
         return
     base = Path(model_dir)
-    for filename, expected in spec['files'].items():
+    stamp_file = base / '.verified.json'
+    current_meta = {}
+    for filename in spec['files']:
         target = base / filename
         if not target.is_file():
             sys.exit(f'Whisper model "{name}" is missing expected file "{filename}" in {base}.')
-        actual = sha256_file(target)
+        st = target.stat()
+        current_meta[filename] = [st.st_size, st.st_mtime_ns]
+    if stamp_file.is_file():
+        try:
+            saved = json.loads(stamp_file.read_text(encoding='utf-8'))
+            if saved.get('revision') == spec['revision'] and saved.get('files') == current_meta:
+                return
+        except (OSError, ValueError):
+            pass
+    for filename, expected in spec['files'].items():
+        actual = sha256_file(base / filename)
         if actual != expected:
             sys.exit(f'Whisper model "{name}" checksum mismatch for {filename} (expected {expected}, got {actual}). Refusing to load unverified model.')
+    try:
+        stamp_file.write_text(json.dumps({'revision': spec['revision'], 'files': current_meta}) + '\n', encoding='utf-8')
+    except OSError:
+        pass
 
 
 def load_model(name, models):

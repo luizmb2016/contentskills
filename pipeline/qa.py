@@ -295,14 +295,17 @@ def transcribe(video, folder):
     """What is actually heard in the finished video (local faster-whisper, cached in out/heard.json). None if the transcriber is not installed."""
     cache, stamp_file = os.path.join(folder, 'heard.json'), os.path.join(folder, 'heard-audio.txt')
     language = heard_language(folder)
-    # what was heard holds while the video is unchanged and it was heard in this language (the stamp ends with the language)
-    heard_in = open(stamp_file).read().strip().rsplit(' ', 1)[-1] if os.path.isfile(stamp_file) else 'en'
+    # what was heard holds while the video is unchanged and it was heard in this language (the stamp ends with the language;
+    # older stamps written before language support have no space and were always heard as English)
+    raw_stamp = open(stamp_file).read().strip() if os.path.isfile(stamp_file) else ''
+    heard_in = raw_stamp.rsplit(' ', 1)[1] if ' ' in raw_stamp else 'en'
     if os.path.isfile(cache) and os.path.getmtime(cache) >= os.path.getmtime(video) and heard_in == language: return json.load(open(cache))['words']
     # a re-make that changed only the picture keeps the very same sound: what was heard last time still holds
     # (a fingerprint of the decoded audio, a second or two, against a minute or more of listening again)
     r = run('ffmpeg', '-v', 'error', '-i', video, '-map', '0:a:0', '-f', 'md5', '-')
-    audio = (r.stdout.strip() + ' ' + language) if r.returncode == 0 else None      # the language is part of the fingerprint: the same sound heard as another language is a new listen
-    if audio and os.path.isfile(cache) and os.path.isfile(stamp_file) and open(stamp_file).read().strip() == audio:
+    md5 = r.stdout.strip() if r.returncode == 0 else None
+    audio = (md5 + ' ' + language) if md5 else None      # the language is part of the fingerprint: the same sound heard as another language is a new listen
+    if audio and os.path.isfile(cache) and os.path.isfile(stamp_file) and (raw_stamp == audio or (language == 'en' and raw_stamp == md5)):
         os.utime(cache); return json.load(open(cache))['words']
     py = os.path.join(ROOT, '.tools/venv-transcribe', 'Scripts/python.exe' if os.name == 'nt' else 'bin/python')
     if not os.path.isfile(py): return None

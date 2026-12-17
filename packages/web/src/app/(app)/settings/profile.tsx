@@ -32,7 +32,6 @@ const ME = [
   ['keyword', 'Comment keyword', 'GUIDE'],
 ] as const;
 
-/** Who the user is on screen, and how their videos sound: the open-source `settings/user.json`. */
 // The languages a video can be written and spoken in: the same codes as pipeline/languages.json.
 const LANGUAGES = [
   ['en-US', 'English (United States)'], ['en-GB', 'English (United Kingdom)'], ['pt-BR', 'Português (Brasil)'], ['pt-PT', 'Português (Portugal)'],
@@ -40,6 +39,7 @@ const LANGUAGES = [
   ['ja-JP', '日本語'], ['zh-CN', '中文 (简体)'], ['hi-IN', 'हिन्दी'],
 ].map(([value, label]) => ({ value: value!, label: label! }));
 
+/** Who the user is on screen, and how their videos sound: the open-source `settings/user.json`. */
 export function Profile() {
   const queryClient = useQueryClient();
   const settings = useQuery(settingsQuery);
