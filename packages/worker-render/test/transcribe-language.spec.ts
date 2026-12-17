@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error untyped ESM pipeline module
-import { languageForPaths } from '../../../pipeline/transcribe.mjs';
+import { languageForPaths, parseTranscribeArgs } from '../../../pipeline/transcribe.mjs';
 
 describe('transcribe.mjs project language discovery', () => {
   it('reads storyboard.language from the project folder containing the media or output file', () => {
@@ -32,5 +32,25 @@ describe('transcribe.mjs project language discovery', () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  it('parses CLI args both with and without --language', () => {
+    expect(parseTranscribeArgs(['raw/clip.mp4', 'words.json'])).toEqual({
+      media: 'raw/clip.mp4',
+      output: 'words.json',
+      explicitLang: undefined,
+    });
+    expect(parseTranscribeArgs(['raw/clip.mp4', 'words.json', '--language', 'pt-BR'])).toEqual({
+      media: 'raw/clip.mp4',
+      output: 'words.json',
+      explicitLang: 'pt-BR',
+    });
+    expect(parseTranscribeArgs(['--language', 'es', 'raw/clip.mp4', 'words.json'])).toEqual({
+      media: 'raw/clip.mp4',
+      output: 'words.json',
+      explicitLang: 'es',
+    });
+    expect(() => parseTranscribeArgs(['raw/clip.mp4', 'words.json', '--language'])).toThrow(/Usage:/);
+    expect(() => parseTranscribeArgs(['raw/clip.mp4'])).toThrow(/Usage:/);
   });
 });

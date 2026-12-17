@@ -27,14 +27,22 @@ export function languageForPaths(...paths) {
   return undefined;
 }
 
+/** Parses CLI args for transcribe.mjs: `<media> <output> [--language <code>]`. */
+export function parseTranscribeArgs(argv) {
+  const langIdx = argv.indexOf('--language');
+  const explicitLang = langIdx >= 0 ? argv[langIdx + 1] : undefined;
+  if (langIdx >= 0 && (!explicitLang || explicitLang.startsWith('-'))) {
+    throw Error('Usage: node pipeline/transcribe.mjs <video or audio file> <words.json> [--language <code>]');
+  }
+  const plain = argv.filter((_, i) => langIdx < 0 || (i !== langIdx && i !== langIdx + 1));
+  const [media, output] = plain;
+  if (!media || !output) throw Error('Usage: node pipeline/transcribe.mjs <video or audio file> <words.json> [--language <code>]');
+  return { media, output, explicitLang };
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    const argv = process.argv.slice(2);
-    const langIdx = argv.indexOf('--language');
-    const explicitLang = langIdx >= 0 ? argv[langIdx + 1] : undefined;
-    const plain = argv.filter((a, i) => a !== '--language' && i !== langIdx + 1);
-    const [media, output] = plain;
-    if (!media || !output) throw Error('Usage: node pipeline/transcribe.mjs <video or audio file> <words.json> [--language <code>]');
+    const { media, output, explicitLang } = parseTranscribeArgs(process.argv.slice(2));
     const language = explicitLang || languageForPaths(media, output);
     transcribe(resolve(media), resolve(output), {language});
   } catch (error) { console.error(error.message); process.exitCode = 1; }

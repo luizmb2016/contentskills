@@ -2,12 +2,12 @@
   python pipeline/transcribe.py <video or audio> <words.json> <models dir> [--model small.en] [--language pt] [--clean] [--names "Claude Code, ChatGPT"]
 Writes {"source", "transcriber", "language", "duration", "words": [{"text", "start", "end"}]}, times in seconds.
 Built-in models (small.en for English, multilingual small for other languages) are pinned to immutable Hugging Face
-revisions and verified against SHA-256 checksums before loading. By default the transcript is VERBATIM: Whisper is nudged
+revisions and verified against SHA-256 checksums on download. By default the transcript is VERBATIM: Whisper is nudged
 to write down fillers and restarts (um, uh, repeated words) so the clean-up edit can find and cut them.
 --clean turns that off. A short recording (one line of a voiceover) is only heard reliably without it. --names gives
 the recogniser the spelling of names it could not know. Word times are its estimates, good to a few hundredths of a second.
 """
-import hashlib, json, subprocess, sys
+import hashlib, json, shutil, subprocess, sys
 from pathlib import Path
 import numpy as np
 from faster_whisper import WhisperModel, download_model
@@ -43,40 +43,27 @@ def sha256_file(path):
     return h.hexdigest()
 
 
-def verify_pinned(model_dir, name):
+def verify_pinned(model_dir, name, *, remove_on_failure=False):
     spec = PINNED_MODELS.get(name)
     if not spec:
         return
     base = Path(model_dir)
-    stamp_file = base / '.verified.json'
-    current_meta = {}
-    for filename in spec['files']:
+    for filename, expected in spec['files'].items():
         target = base / filename
         if not target.is_file():
+            if remove_on_failure:
+                shutil.rmtree(base, ignore_errors=True)
             sys.exit(f'Whisper model "{name}" is missing expected file "{filename}" in {base}.')
-        st = target.stat()
-        current_meta[filename] = [st.st_size, st.st_mtime_ns]
-    if stamp_file.is_file():
-        try:
-            saved = json.loads(stamp_file.read_text(encoding='utf-8'))
-            if saved.get('revision') == spec['revision'] and saved.get('files') == current_meta:
-                return
-        except (OSError, ValueError):
-            pass
-    for filename, expected in spec['files'].items():
-        actual = sha256_file(base / filename)
+        actual = sha256_file(target)
         if actual != expected:
+            if remove_on_failure:
+                shutil.rmtree(base, ignore_errors=True)
             sys.exit(f'Whisper model "{name}" checksum mismatch for {filename} (expected {expected}, got {actual}). Refusing to load unverified model.')
-    try:
-        stamp_file.write_text(json.dumps({'revision': spec['revision'], 'files': current_meta}) + '\n', encoding='utf-8')
-    except OSError:
-        pass
 
 
 def load_model(name, models):
     local = models / f'faster-whisper-{name}'
     if (local / 'model.bin').exists():
-        verify_pinned(local, name)
         return WhisperModel(str(local), device='cpu', compute_type='int8', cpu_threads=4, local_files_only=True)
     spec = PINNED_MODELS.get(name)
     if spec:
@@ -85,7 +72,7 @@ def load_model(name, models):
         except Exception:
             print(f'Downloading the pinned {name} speech model ({spec["revision"][:12]}) into {models} (once)…')
             cached = download_model(name, cache_dir=str(models), revision=spec['revision'], local_files_only=False)
-        verify_pinned(cached, name)
+            verify_pinned(cached, name, remove_on_failure=True)
         return WhisperModel(str(cached), device='cpu', compute_type='int8', cpu_threads=4, local_files_only=True)
     print(f'Downloading the {name} speech model into {models} (once)…')
     return WhisperModel(name, device='cpu', compute_type='int8', cpu_threads=4, download_root=str(models))
