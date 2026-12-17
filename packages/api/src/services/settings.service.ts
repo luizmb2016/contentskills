@@ -6,8 +6,8 @@ type Obj = Record<string, unknown>;
 
 export interface SettingsService {
   get(userId: string): Promise<Settings>;
-  /** Returns the problems instead of saving when the settings are not valid. */
-  update(userId: string, own: Obj): Promise<Settings | { problems: string[] }>;
+  /** Returns the problems instead of saving when the settings are not valid, or `'session_required'` when a non-session caller tries to enable an online voice provider. */
+  update(userId: string, own: Obj, options?: { allowOnlineVoiceEnable?: boolean }): Promise<Settings | { problems: string[] } | 'session_required'>;
   getBrandBrief(userId: string): Promise<string | null>;
   updateBrandBrief(userId: string, brief: string | null): Promise<string | null>;
   getStyle(userId: string): Promise<Obj | null>;
@@ -29,9 +29,19 @@ export function makeSettingsService(db: Db): SettingsService {
       const own = (await row(userId))?.settings ?? {};
       return { merged: mergedSettings(own), own };
     },
-    async update(userId, own) {
+    async update(userId, own, options) {
       const problems = settingsProblems(own);
       if (problems.length > 0) return { problems };
+      const requestedVoice = (own.voice as { provider?: unknown } | undefined)?.provider;
+      if (requestedVoice === 'microsoft' && !options?.allowOnlineVoiceEnable) {
+        return db.transaction().execute(async (trx) => {
+          const existing = await trx.selectFrom('users').select('settings').where('id', '=', userId).forUpdate().executeTakeFirst();
+          const currentVoice = (mergedSettings(existing?.settings ?? {}).voice as { provider?: unknown } | undefined)?.provider;
+          if (currentVoice !== 'microsoft') return 'session_required' as const;
+          await trx.updateTable('users').set({ settings: json(own) }).where('id', '=', userId).execute();
+          return { merged: mergedSettings(own), own };
+        });
+      }
       await db.updateTable('users').set({ settings: json(own) }).where('id', '=', userId).execute();
       return { merged: mergedSettings(own), own };
     },

@@ -144,12 +144,13 @@ try {
   mkdirSync(tools, {recursive: true});
   venv('voice', paths.voicePython, 'requirements-voice.txt', 'import kokoro_onnx, phonemizer, soundfile');
   if (MICROSOFT) {
-    if (spawnSync(paths.voicePython, ['-c', 'import edge_tts']).status !== 0) {
+    const checkMicrosoft = 'import edge_tts, importlib.metadata as m; assert m.version("edge-tts") == "7.4.2"';
+    if (spawnSync(paths.voicePython, ['-c', checkMicrosoft]).status !== 0) {
       console.log('… installing optional Microsoft voice package (edge-tts)');
       run('uv', ['pip', 'install', '--quiet', '--require-hashes', '--no-deps', ...(LITE ? ['--no-cache'] : []), '--python', paths.voicePython, '-r', join(root, 'pipeline', 'requirements-voice-microsoft.txt')]);
-      if (spawnSync(paths.voicePython, ['-c', 'import edge_tts']).status !== 0) throw Error('edge-tts installed but does not import correctly');
+      if (spawnSync(paths.voicePython, ['-c', checkMicrosoft]).status !== 0) throw Error('edge-tts==7.4.2 installed but does not import or match the pinned version');
     }
-    console.log('✓ optional Microsoft voice (edge-tts)');
+    console.log('✓ optional Microsoft voice (edge-tts 7.4.2)');
   }
   venv('effects', paths.effectsPython, 'requirements-effects.txt', 'import cv2, numpy, moderngl, PIL');
   if (!LITE) venv('transcribe', paths.transcribePython, 'requirements-transcribe.txt', 'import faster_whisper, av');
