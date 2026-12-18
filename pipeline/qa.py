@@ -9,7 +9,7 @@ Writes qa.json (the report) and qa.png (a contact sheet: face box green, caption
 app safe zone grey) next to the video. Exit code 0 = PASS (warnings allowed), 1 = FAIL. Every problem has a `fix`.
 The checks and the loop around them are described in skills/quality-check/SKILL.md.
 """
-import argparse, difflib, json, os, re, subprocess, sys
+import argparse, difflib, json, os, re, subprocess, sys, unicodedata
 from pathlib import Path
 import cv2
 import numpy as np
@@ -241,7 +241,8 @@ NUMBER_WORDS.update(thirty='30', forty='40', fifty='50', sixty='60', seventy='70
 
 
 def norm(w):
-    w = re.sub(r"[^a-z0-9']", '', w.lower()).strip("'")
+    w = unicodedata.normalize('NFC', w).lower()
+    w = ''.join(ch for ch in w if ch == "'" or ch.isalnum() or unicodedata.category(ch).startswith('M')).strip("'")
     return NUMBER_WORDS.get(w, w)
 def tokens(text): return [x for x in (norm(w) for w in text.split()) if x]
 def similar(a, b): return a == b or (min(len(a), len(b)) >= 4 and difflib.SequenceMatcher(None, a, b).ratio() >= .8)
@@ -427,7 +428,7 @@ def check_readability(lay, issues, video=None, p=None):
     big = {}
     for f in lay['frames']:
         for label, text, h, *_ in f.get('texts', []):
-            if len(re.sub(r'[^A-Za-z0-9]', '', text)) < 8: continue
+            if sum(1 for ch in unicodedata.normalize('NFC', text) if ch.isalnum()) < 8: continue
             k = (label, text)
             if k not in big or h > big[k][1]: big[k] = (f['t'], h)
     by = {}

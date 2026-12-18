@@ -46,6 +46,23 @@ describe('the language a video is written and spoken in', () => {
     ]);
   });
 
+  it('rejects unknown language codes such as zz-ZZ before transcription runs', () => {
+    const shotBad = structuredClone(faceless) as Storyboard;
+    Object.assign(shotBad, { language: 'zz-ZZ' });
+    expect(check(shotBad).problems).toEqual([
+      '"language" ("zz-ZZ") is not in pipeline/languages.json or supported by Whisper (try a code such as "en-US", "pt-BR", "es-ES", "fr-FR", "de-DE", "ja-JP").',
+    ]);
+    const footageBad = structuredClone(talking) as Storyboard;
+    footageBad.footage = { ...footageBad.footage, uncut: true };
+    Object.assign(footageBad, { language: 'zz-ZZ' });
+    expect(check(footageBad).problems).toEqual([
+      '"language" ("zz-ZZ") is not in pipeline/languages.json or supported by Whisper (try a code such as "en-US", "pt-BR", "es-ES", "fr-FR", "de-DE", "ja-JP").',
+    ]);
+    expect(settingsProblems({ me: { language: 'zz-ZZ' } })).toEqual([
+      '"me.language" ("zz-ZZ") is not in pipeline/languages.json or supported by Whisper (try a code such as "en-US", "pt-BR", "es-ES", "fr-FR", "de-DE", "ja-JP").',
+    ]);
+  });
+
   it('validates me.language in settings while allowing empty (unset)', () => {
     expect(settingsProblems({ me: { language: '' } })).toEqual([]);
     expect(settingsProblems({ me: { language: 'pt-BR' } })).toEqual([]);

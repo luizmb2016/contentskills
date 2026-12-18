@@ -145,6 +145,24 @@ export const voiceProvider = (storyboard, voice, settings) => storyboard.voice?.
  * user's own (settings me.language), else English. Narration, titles, captions and on-screen text are all written in it, and
  * transcription and quality checks follow it. Known languages live in pipeline/languages.json. */
 export const LANGUAGE_PATTERN = /^[a-z]{2,3}-[A-Z]{2}$/;
+/** Language prefixes supported by the local Whisper `small` transcriber (all entries in pipeline/languages.json map to one of these). */
+export const WHISPER_LANGUAGES = new Set([
+  'af', 'am', 'ar', 'as', 'az', 'ba', 'be', 'bg', 'bn', 'bo', 'br', 'bs', 'ca', 'cs', 'cy', 'da', 'de', 'el', 'en', 'es',
+  'et', 'eu', 'fa', 'fi', 'fo', 'fr', 'gl', 'gu', 'ha', 'haw', 'he', 'hi', 'hr', 'ht', 'hu', 'hy', 'id', 'is', 'it', 'ja',
+  'jw', 'ka', 'kk', 'km', 'kn', 'ko', 'la', 'lb', 'ln', 'lo', 'lt', 'lv', 'mg', 'mi', 'mk', 'ml', 'mn', 'mr', 'ms', 'mt',
+  'my', 'ne', 'nl', 'nn', 'no', 'oc', 'pa', 'pl', 'ps', 'pt', 'ro', 'ru', 'sa', 'sd', 'si', 'sk', 'sl', 'sn', 'so', 'sq',
+  'sr', 'su', 'sv', 'sw', 'ta', 'te', 'tg', 'th', 'tk', 'tl', 'tr', 'tt', 'uk', 'ur', 'uz', 'vi', 'yi', 'yo', 'zh',
+]);
+/** Problem sentence when `code` is malformed or not a language in pipeline/languages.json / Whisper, else null. */
+export function languageProblem(code, field = 'language') {
+  if (typeof code !== 'string' || !LANGUAGE_PATTERN.test(code)) {
+    return `"${field}" is a locale code such as "en-US" or "pt-BR" (language, a dash, country in capitals), not ${JSON.stringify(code)}.`;
+  }
+  if (!WHISPER_LANGUAGES.has(code.split('-')[0])) {
+    return `"${field}" (${JSON.stringify(code)}) is not in pipeline/languages.json or supported by Whisper (try a code such as "en-US", "pt-BR", "es-ES", "fr-FR", "de-DE", "ja-JP").`;
+  }
+  return null;
+}
 export const languageOf = (storyboard, settings) => [storyboard?.language, settings?.me?.language].find(l => typeof l === 'string' && l.trim())?.trim() ?? 'en-US';
 
 /**
@@ -291,7 +309,7 @@ export function checkStoryboard(storyboard, library, sfx = null, libraryOf = nul
   for (const [kind, label, entry] of EVENT_LISTS) entriesOf(storyboard[kind], problems, `"${kind}"`, i => `${label} ${i + 1}`, entry);
   for (const shot of shots) for (const [k] of entriesOf(shot.camera?.kicks, problems, `Shot "${shot.id}": camera "kicks"`, i => `Shot "${shot.id}": camera kick ${i + 1}`, ENTRY.kick)) if (!(k.at >= 0)) problems.push(`Shot "${shot.id}": camera kick needs "at" in seconds into the shot.`);
   if (!storyboard.title) problems.push('Missing "title".');
-  if (storyboard.language != null && !(typeof storyboard.language === 'string' && LANGUAGE_PATTERN.test(storyboard.language))) problems.push(`"language" is a locale code such as "en-US" or "pt-BR" (language, a dash, country in capitals), not ${JSON.stringify(storyboard.language)}.`);
+  if (storyboard.language != null) { const err = languageProblem(storyboard.language); if (err) problems.push(err); }
   if (!Array.isArray(storyboard.shots) || storyboard.shots.length === 0) return [...problems, 'A storyboard needs at least one shot in "shots".'];
   if (storyboard.captions && !library.captions.has(storyboard.captions)) problems.push(`Unknown caption style "${storyboard.captions}". Options: ${[...library.captions].join(', ')}.`);
   const seen = new Set();
@@ -521,7 +539,7 @@ export function projectStats(storyboard, edl = null) {
 export function checkFootageStoryboard(storyboard, library, libraryOf = () => library, sfx = null) {
   const problems = eventSoundProblems(storyboard, sfx), duration = storyboard.footage?.duration;
   if (!storyboard.footage?.file || !(duration > 0)) return ['"footage" needs "file" and "duration". Start footage projects with: npm run footage <project> <video>'];
-  if (storyboard.language != null && !(typeof storyboard.language === 'string' && LANGUAGE_PATTERN.test(storyboard.language))) problems.push(`"language" is a locale code such as "en-US" or "pt-BR" (language, a dash, country in capitals), not ${JSON.stringify(storyboard.language)}.`);
+  if (storyboard.language != null) { const err = languageProblem(storyboard.language); if (err) problems.push(err); }
   const lib = (item, label) => { if (!item.theme) return library; try { return libraryOf(item.theme); } catch (error) { problems.push(`${label}: ${error.message.split('\n')[0]}`); return null; } };
   if (storyboard.captions && !library.captions.has(storyboard.captions)) problems.push(`Unknown caption style "${storyboard.captions}". Options: ${[...library.captions].join(', ')}.`);
   // Each list: a list that is not a list, or an entry that is not an object, is one problem and the rest is still checked.

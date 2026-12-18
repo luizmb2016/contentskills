@@ -57,6 +57,8 @@ export function transitionPlan(timeline: Timeline): any[];
 export function authoredEvents(storyboard: Storyboard, edl?: any, merge?: number): number[];
 export function voiceProvider(storyboard: Storyboard, voice: any, settings: any): string | undefined;
 export const LANGUAGE_PATTERN: RegExp;
+export const WHISPER_LANGUAGES: Set<string>;
+export function languageProblem(code: unknown, field?: string): string | null;
 export function languageOf(storyboard?: Storyboard | null, settings?: Record<string, any> | null): string;
 /** The clip's windows the combiner draws at time t, or null where the clip simply fills the frame at its own size. */
 export function windowsAt(storyboard: Storyboard, track: any, t: number, format?: { width: number; height: number; fps?: number }): {

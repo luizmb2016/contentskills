@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error untyped ESM pipeline module
+import { transcriptMatchesLanguage } from '../../../pipeline/cut.mjs';
+// @ts-expect-error untyped ESM pipeline module
 import { languageForPaths, parseTranscribeArgs } from '../../../pipeline/transcribe.mjs';
 
 describe('transcribe.mjs project language discovery', () => {
@@ -52,5 +54,27 @@ describe('transcribe.mjs project language discovery', () => {
     });
     expect(() => parseTranscribeArgs(['raw/clip.mp4', 'words.json', '--language'])).toThrow(/Usage:/);
     expect(() => parseTranscribeArgs(['raw/clip.mp4'])).toThrow(/Usage:/);
+  });
+
+  it('keeps user-supplied transcripts without a language field while re-transcribing legacy small.en caches for non-English', () => {
+    const root = mkdtempSync(join(tmpdir(), 'cs-transcript-match-'));
+    try {
+      const manual = join(root, 'manual.json');
+      writeFileSync(manual, JSON.stringify({ words: [{ text: 'Olá', start: 0, end: 0.4 }] }));
+      expect(transcriptMatchesLanguage(manual, 'pt-BR')).toBe(true);
+      expect(transcriptMatchesLanguage(manual, 'en-US')).toBe(true);
+
+      const legacyEn = join(root, 'legacy-en.json');
+      writeFileSync(legacyEn, JSON.stringify({ transcriber: 'faster-whisper small.en (local)', words: [] }));
+      expect(transcriptMatchesLanguage(legacyEn, 'en-US')).toBe(true);
+      expect(transcriptMatchesLanguage(legacyEn, 'pt-BR')).toBe(false);
+
+      const taggedPt = join(root, 'pt.json');
+      writeFileSync(taggedPt, JSON.stringify({ language: 'pt', words: [] }));
+      expect(transcriptMatchesLanguage(taggedPt, 'pt-BR')).toBe(true);
+      expect(transcriptMatchesLanguage(taggedPt, 'en-US')).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
