@@ -178,6 +178,9 @@ docker run --env-file worker.env \
 
 The image holds the worker and a set-up copy of the pipeline: FFmpeg, its Python environments, the voice and a headless
 Chrome. A worker takes one job at a time; add containers to make more videos at once.
+To offer offline multilingual Kokoro voices (`en-GB`, `pt-BR`, `es-ES`, `es-MX`, `fr-FR`, `it-IT`) on a hosted service,
+build the worker image with the two `kokoro-v1.0` voice files installed (`kokoro-v1.0.onnx` and `voices-v1.0.bin`, e.g.
+via `npm run setup -- --multilingual`), since hosted users cannot run setup commands themselves.
 
 The workers run code that users' agents wrote (a piece is JavaScript, a transition is GLSL) and open web pages. Three
 things keep that contained:

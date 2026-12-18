@@ -37,7 +37,10 @@ The user may never have used a terminal: run every command for them, and say in 
    kept. Leave `style` out: it is not a setting, and the save is refused with it.
    Also ask, in one line, **which language their videos are in** (English, Português do Brasil, Español, …) and save it as
    `settings.me.language` (a code such as `en-US` or `pt-BR`; the list is in `pipeline/languages.json`). Without it,
-   videos default to English and the agent asks per video.
+   videos default to English and the agent asks per video. If they choose one of the offline multilingual Kokoro
+   languages (`en-GB`, `pt-BR`, `es-ES`, `es-MX`, `fr-FR`, `it-IT`), run `npm run setup -- --multilingual` once so the
+   offline voice files are ready before their first video (`npm start` saves `me.language` in the web app database rather
+   than `settings/user.json`, so plain `npm run setup` does not see it automatically).
 8. Tell the user to open `http://localhost:3000`, and that they can now say things like "make a faceless video about
    …" or "edit this video".
 

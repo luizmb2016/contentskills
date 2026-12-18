@@ -64,6 +64,8 @@ which the rough draft fills in.
   `"language"`: `"en-US"` keeps the existing `kokoro-v1.1-zh` model (`af_maple`) with exact model timings, and
   `"en-GB"`, `"pt-BR"`, `"es-ES"`, `"es-MX"`, `"fr-FR"` and `"it-IT"` use `kokoro-v1.0` installed beside it on request
   (`npm run setup -- --multilingual`, or automatically during `npm run setup` when `me.language` uses `v1.0`).
+  Note that `kokoro-v1.0` currently writes `"timing": "spread"` (word timings distributed proportionally by character
+  length rather than per-word model timestamps), so highlighted caption words can drift slightly on longer lines.
   Languages without an offline Kokoro row in `pipeline/languages.json` need `"recorded"` or `"elevenlabs"`. `"provider": "elevenlabs"` is a
   paid voice billed to the user's own ElevenLabs key: the job is refused until they have added it under "Connect and
   settings" (`/settings`) in the web app. It works on shot storyboards only; a talking-head video brings its own voice.
