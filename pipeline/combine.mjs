@@ -33,7 +33,7 @@ import {readManifest, writeManifest, remember, withRangeFrom} from './segments.m
 const run = (command, argv, what) => { if (spawnSync(command, argv, {stdio: 'inherit'}).status !== 0) throw Error(what + ' failed.'); };
 const since = t0 => `${((performance.now() - t0) / 1000).toFixed(1)} s`;
 const timed = (label, work) => { const t = performance.now(), result = work(); console.log(`${label[0].toUpperCase() + label.slice(1)}: ${since(t)}`); return result; };
-const DEFAULT_JOBS = Math.max(1, Math.min(8, Number(process.env.CONTENTSKILLS_JOBS) || (browserGpuMode() === 'swiftshader' ? 4 : 8)));
+const defaultJobs = () => Math.max(1, Math.min(8, Number(process.env.CONTENTSKILLS_JOBS) || (browserGpuMode() === 'swiftshader' ? 4 : 8)));
 const X264_PRESETS = ['ultrafast', 'superfast', 'veryfast', 'faster', 'fast', 'medium', 'slow', 'slower', 'veryslow', 'placebo'];
 function x264PresetArgs() {
   const preset = (process.env.CONTENTSKILLS_X264_PRESET ?? '').trim();
@@ -41,7 +41,6 @@ function x264PresetArgs() {
   if (!X264_PRESETS.includes(preset)) throw Error(`Invalid CONTENTSKILLS_X264_PRESET="${preset}". Valid x264 presets: ${X264_PRESETS.join(', ')}.`);
   return ['-preset', preset];
 }
-const X264_PRESET_ARGS = x264PresetArgs();
 const COMPOSITORS = Math.max(1, Math.min(8, Number(process.env.CONTENTSKILLS_COMPOSITORS) || Math.max(2, cpus().length - 4)));      // compositing processes at once (each is one core of numpy plus an encoder)
 const PAD = .5;      // a section preview starts this long before the section and runs this long after it, so the transitions at its edges are whole
 /** Shader transitions: a pass over the finished picture (GPU, pipeline/transitions.py). Audio in `from` is carried over. */
@@ -57,7 +56,7 @@ const checked = storyboard => { const problems = problemsOf(storyboard); if (pro
  * @param shoot   (draft, frame) -> {'': Buffer, '.u'?: Buffer}: the picture(s) of one frame     @param layers  frame -> the layer names it must have
  * @returns {drawn, reused}: frames drawn now, frames taken from the cache
  */
-async function drawFrames({wanted, keys, store, open, shoot, layers = () => [''], noCache = false, jobs = DEFAULT_JOBS, quiet = false, total = wanted.length}) {
+async function drawFrames({wanted, keys, store, open, shoot, layers = () => [''], noCache = false, jobs = defaultJobs(), quiet = false, total = wanted.length}) {
   const first = new Map();                                           // frames that share a key share a picture: draw it once
   for (const frame of wanted) if (!first.has(keys[frame])) first.set(keys[frame], frame);
   const todo = [...first.values()].filter(frame => noCache || !layers(frame).every(layer => store.has(keys[frame], layer)));
@@ -116,7 +115,8 @@ export async function mapOccupancy(project, timeline, outDir) {
  * so only the chunks that changed are drawn and composited again; the chunks are then joined with the clip's audio,
  * and the transitions and sound-effects passes run over the joined video.
  */
-export async function combineFootage(project, storyboard, scale, {only = null, section = null, patch = null, noCache = false, jobs = DEFAULT_JOBS} = {}) {
+export async function combineFootage(project, storyboard, scale, {only = null, section = null, patch = null, noCache = false, jobs = defaultJobs()} = {}) {
+  x264PresetArgs();
   if (!only && !section) requireApproval(project);   // a full render writes out/cut.mp4: only from an approved storyboard
   checked(storyboard);
   const themeDir = theme => join(root, 'library', themePath(theme ?? storyboard.theme ?? DEFAULT_THEME));
@@ -333,7 +333,8 @@ export async function combineFootage(project, storyboard, scale, {only = null, s
 }
 
 /** @returns {output, shots, total, unreviewed: [shot ids shown without a usable piece]} */
-export async function combine(project, {all = false, partial = false, scale = .5, section = null, noCache = false, jobs = DEFAULT_JOBS} = {}) {
+export async function combine(project, {all = false, partial = false, scale = .5, section = null, noCache = false, jobs = defaultJobs()} = {}) {
+  const x264Args = x264PresetArgs();
   if (!section) requireApproval(project);      // out/cut.mp4 only from a storyboard the user approved (pipeline/approve.mjs)
   const storyboard = readStoryboard(project);
   if (storyboard.footage) return combineFootage(project, storyboard, scale, {section, noCache, jobs});
@@ -357,7 +358,7 @@ export async function combine(project, {all = false, partial = false, scale = .5
     const counts = await drawFrames({wanted, keys, store, noCache, jobs, open: () => openDraft(project, {width, height, scale, cut: all ? 'all' : 'usable'}),
       shoot: async (draft, frame) => { await draft.evaluate(`window.draft.seek(${frame / fps})`); return {'': await draft.screenshot()}; }});
     let picture = join(outDir, `.picture-${tag}.mp4`); scratch.push(picture);
-    const ffmpeg = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', '-', '-c:v', 'libx264', '-crf', '14', ...X264_PRESET_ARGS, '-pix_fmt', 'yuv420p', '-movflags', '+faststart', picture], {stdio: ['pipe', 'inherit', 'inherit']});
+    const ffmpeg = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', '-', '-c:v', 'libx264', '-crf', '14', ...x264Args, '-pix_fmt', 'yuv420p', '-movflags', '+faststart', picture], {stdio: ['pipe', 'inherit', 'inherit']});
     const encoded = new Promise((ok, bad) => ffmpeg.on('exit', code => code === 0 ? ok() : bad(Error('FFmpeg failed with code ' + code))));
     for (const frame of wanted) if (!ffmpeg.stdin.write(readFileSync(store.path(keys[frame])))) await new Promise(r => ffmpeg.stdin.once('drain', r));
     ffmpeg.stdin.end(); await encoded;
@@ -417,7 +418,7 @@ export function options(args) {
   const valued = ['--scale', '--section', '--jobs'], value = name => args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
   if (args.includes('--section') && !value('--section')) throw Error('--section needs a section id (npm run check <project> lists them) or a range in seconds, e.g. --section 18.2-20.4');
   return {project: args.find((a, i) => !a.startsWith('--') && !valued.includes(args[i - 1])), scale: Number(value('--scale')) || .5, section: value('--section') ?? null,
-    noCache: args.includes('--no-cache'), jobs: Math.max(1, Math.min(8, Number(value('--jobs')) || DEFAULT_JOBS)), all: args.includes('--all'), partial: args.includes('--partial')};
+    noCache: args.includes('--no-cache'), jobs: Math.max(1, Math.min(8, Number(value('--jobs')) || defaultJobs())), all: args.includes('--all'), partial: args.includes('--partial')};
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
