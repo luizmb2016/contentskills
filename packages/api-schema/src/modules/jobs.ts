@@ -73,6 +73,14 @@ export const Job = Type.Object({
   error: Nullable(Type.String()),
   /** What it made, with links to read each file. Filled when it has succeeded. */
   outputs: Type.Array(ProjectFile),
+  /** Which voice actually narrated the video (set on `voice` and `make` jobs when narration ran, including fallback info). */
+  voice: Type.Optional(
+    Type.Object({
+      provider: Type.String(),
+      voice: Type.Optional(Type.String()),
+      fallbackFrom: Type.Optional(Type.String()),
+    }),
+  ),
   createdAt: Timestamp,
   startedAt: Nullable(Timestamp),
   finishedAt: Nullable(Timestamp),

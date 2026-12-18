@@ -27,7 +27,7 @@ if not row:
 
 if fallback:
     # The storyboard's voice may be a Microsoft voice name: the offline fallback always uses the language's own Kokoro voice.
-    settings = {'provider': 'kokoro', 'voice': row['voice'], 'lang': row['lang'], 'language': language, 'speed': float(storyboard.get('voice', {}).get('speed', 1.0))}
+    settings = {'provider': 'kokoro', 'voice': row['voice'], 'lang': row['lang'], 'language': language, 'speed': float(storyboard.get('voice', {}).get('speed', 1.0)), 'fallbackFrom': 'microsoft'}
 else:
     settings = {'provider': 'kokoro', 'voice': row['voice'], 'lang': row['lang'], 'speed': 1.0, **storyboard.get('voice', {}), 'language': language}
 if settings['provider'] != 'kokoro':

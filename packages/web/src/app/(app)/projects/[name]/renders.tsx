@@ -114,6 +114,13 @@ function Finished({ job }: { job: Job }) {
             <Badge variant="light" color={failed ? 'red' : 'green'}>
               {failed ? 'Failed' : 'Done'}
             </Badge>
+            {job.voice && (
+              <Badge variant="light" color={job.voice.fallbackFrom ? 'yellow' : 'gray'}>
+                {job.voice.fallbackFrom
+                  ? `Voice: ${job.voice.provider}${job.voice.voice ? ` (${job.voice.voice})` : ''} · fallback from ${job.voice.fallbackFrom}`
+                  : `Voice: ${job.voice.provider}${job.voice.voice ? ` (${job.voice.voice})` : ''}`}
+              </Badge>
+            )}
           </Group>
           <Text size="xs" c="dimmed">
             {when(job.createdAt)} · storyboard version {job.revision}

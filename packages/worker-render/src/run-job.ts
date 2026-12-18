@@ -92,10 +92,20 @@ async function runClaimed(deps: JobDeps, job: Selectable<JobsTable>): Promise<vo
   const { db } = deps;
   const jobId = job.id;
 
-  const finish = (status: 'succeeded' | 'failed', fields: { error?: string | null; files?: string[]; log?: string }) =>
+  const finish = (
+    status: 'succeeded' | 'failed',
+    fields: { error?: string | null; files?: string[]; log?: string; voice?: { provider: string; voice?: string; fallbackFrom?: string } },
+  ) =>
     db
       .updateTable('jobs')
-      .set({ status, finished_at: new Date(), step: null, error: fields.error ?? null, result: json({ files: fields.files ?? [] }), ...(fields.log === undefined ? {} : { log: fields.log }) })
+      .set({
+        status,
+        finished_at: new Date(),
+        step: null,
+        error: fields.error ?? null,
+        result: json({ files: fields.files ?? [], ...(fields.voice ? { voice: fields.voice } : {}) }),
+        ...(fields.log === undefined ? {} : { log: fields.log }),
+      })
       .where('id', '=', jobId)
       .execute();
 
@@ -252,11 +262,30 @@ async function runClaimed(deps: JobDeps, job: Selectable<JobsTable>): Promise<vo
     if (job.kind === 'make' && files.includes('out/cut.mp4')) {
       await db.updateTable('projects').set({ made_at: new Date() }).where('id', '=', project.id).where('made_at', 'is', null).execute();
     }
+    // Record which voice actually narrated the video (including when an online voice fell back to Kokoro).
+    let voiceUsed: { provider: string; voice?: string; fallbackFrom?: string } | undefined;
+    if (job.kind === 'voice' || job.kind === 'make') {
+      const voiceFile = join(workspace.dir, 'voice/voice.json');
+      if (existsSync(voiceFile)) {
+        try {
+          const parsed = JSON.parse(await readFile(voiceFile, 'utf8')) as Record<string, unknown>;
+          if (typeof parsed.provider === 'string' && parsed.provider) {
+            voiceUsed = {
+              provider: parsed.provider,
+              ...(typeof parsed.voice === 'string' && parsed.voice ? { voice: parsed.voice } : {}),
+              ...(typeof parsed.fallbackFrom === 'string' && parsed.fallbackFrom ? { fallbackFrom: parsed.fallbackFrom } : {}),
+            };
+          }
+        } catch {
+          // Malformed voice.json: omit metadata rather than failing the job.
+        }
+      }
+    }
     if (exitCode === 0) {
-      await finish('succeeded', { files, log });
+      await finish('succeeded', { files, log, ...(voiceUsed ? { voice: voiceUsed } : {}) });
     } else {
       const lastLines = log.trim().split('\n').slice(-12).join('\n');
-      await finish('failed', { files, log, error: lastLines || `The job stopped with exit code ${exitCode}.` });
+      await finish('failed', { files, log, ...(voiceUsed ? { voice: voiceUsed } : {}), error: lastLines || `The job stopped with exit code ${exitCode}.` });
     }
     deps.log.info({ jobId, kind: job.kind, exitCode, files: files.length }, 'job finished');
   } catch (error) {

@@ -254,6 +254,16 @@ export function makeJobService(deps: {
 
   const toJob = async (row: Row): Promise<Job> => {
     const made = Array.isArray(row.result?.files) ? (row.result.files as unknown[]).filter((path): path is string => typeof path === 'string') : [];
+    const rawVoice = row.result?.voice;
+    const voiceObj = rawVoice && typeof rawVoice === 'object' && !Array.isArray(rawVoice) ? (rawVoice as Record<string, unknown>) : null;
+    const voice =
+      voiceObj && typeof voiceObj.provider === 'string' && voiceObj.provider
+        ? {
+            provider: voiceObj.provider,
+            ...(typeof voiceObj.voice === 'string' && voiceObj.voice ? { voice: voiceObj.voice } : {}),
+            ...(typeof voiceObj.fallbackFrom === 'string' && voiceObj.fallbackFrom ? { fallbackFrom: voiceObj.fallbackFrom } : {}),
+          }
+        : undefined;
     return {
       id: row.id,
       project: row.project_name,
@@ -266,6 +276,7 @@ export function makeJobService(deps: {
       error: row.error,
       // A failed job keeps what it made: a video that failed its quality check is still there to look at.
       outputs: row.status === 'succeeded' || row.status === 'failed' ? await files.byPaths(row.project_id ?? '', made) : [],
+      ...(voice ? { voice } : {}),
       createdAt: iso(row.created_at),
       startedAt: row.started_at ? iso(row.started_at) : null,
       finishedAt: row.finished_at ? iso(row.finished_at) : null,
